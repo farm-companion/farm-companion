@@ -285,17 +285,17 @@ export default async function BestPage({ params }: BestPageProps) {
           </section>
         )}
 
-        {/* Featured Farms - Only show if no editorial farm profiles */}
-        {farms.length > 0 && !list.farmProfiles && (
+        {/* Directory farms in this category, also shown under editorial profiles so the guide links to its farm pages */}
+        {farms.length > 0 && (
           <section id="featured-farms" className="py-16 md:py-24 bg-card">
             <div className="max-w-6xl mx-auto px-6">
               {/* Section header */}
               <div className="text-center mb-16">
                 <p className="text-xs tracking-[0.2em] uppercase text-foreground-muted mb-4">
-                  Featured Farms
+                  {list.farmProfiles ? 'In our directory' : 'Featured Farms'}
                 </p>
                 <h2 className="font-serif text-3xl md:text-4xl text-foreground mb-4">
-                  {farms.length} Outstanding Farms
+                  {list.farmProfiles ? `${farms.length} more farms in this category` : `${farms.length} Outstanding Farms`}
                 </h2>
                 <div className="w-16 h-px bg-border mx-auto" />
               </div>
