@@ -72,7 +72,9 @@ export default function TermsPage() {
             Who We Are
           </h2>
           <p className="text-lg leading-[1.9] text-foreground">
-            Farm Companion is a UK directory helping people find farm shops. Contact us at{' '}
+            Farm Companion is a UK directory helping people find farm shops. It is run by EAZY ACCESS LTD, a
+            company registered in England and Wales (company number 13205428), registered office 71–75
+            Shelton Street, Covent Garden, London WC2H 9JQ. Contact us at{' '}
             <a
               href="mailto:hello@farmcompanion.co.uk"
               className="border-b border-foreground hover:opacity-70 transition-opacity"
