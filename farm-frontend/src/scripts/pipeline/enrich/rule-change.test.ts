@@ -48,3 +48,12 @@ test('website issues: dead DNS, bad certificate, and pages that never name the f
   assert.equal(websiteIssue({ status: 'fetch_error', error: 'timeout' }), null) // transient: retry, do not flag
   assert.equal(websiteIssue({ status: 'ok', error: null }, facts()), null)
 })
+
+test('offers are written to facilities with their evidence and source page', () => {
+  const offer = { value: 'pick-your-own', evidence: 'Pick your own strawberries in June.', ...SRC }
+  const c = buildRuleChange(target({ hasDescription: true }, { phone: '0', postcode: 'X' }), facts({ offers: [offer] }))
+  assert.ok(c)
+  const f = c.fields.find((x) => x.field === 'facilities')
+  assert.deepEqual(f?.to, [offer])
+  assert.equal(c.provenanceNext.facilities?.url, SRC.url)
+})

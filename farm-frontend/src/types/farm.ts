@@ -51,6 +51,8 @@ export interface FarmShop {
   }
   verified?: boolean | string // Allow both boolean and string
   description?: string
+  /** The farm's own words and offers, each citing its source page (farm-sourced.ts). */
+  sourced?: import('@/lib/farm-sourced').FarmSourced
   /** Venue classification (2026-08-15): admitted values are 'shop' | 'pyo' | 'market_stall'; null/unset means unknown. */
   venueType?: string | null
   /** Human verification timestamp gating visitability claims; null means unverified. */

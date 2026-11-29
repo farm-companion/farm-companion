@@ -28,13 +28,15 @@ interface FarmPageClientProps {
   canClaim: boolean
   nearby: FarmShop[]
   countyTotal: number
+  /** Server-rendered "in their own words" sections (FarmOwnWords); slotted after About. */
+  ownWords?: React.ReactNode
 }
 
 const OUTLINE =
   'inline-flex items-center justify-center gap-2 min-h-12 px-5 rounded-xl border border-border-strong bg-surface text-[15px] font-semibold text-ink hover:bg-surface-2 transition-colors'
 const LABEL = 'text-[12px] md:text-[13px] font-semibold uppercase tracking-[0.04em] text-ink-subtle'
 
-export function FarmPageClient({ shop, cleanDescription, issueUrl, canClaim, nearby = [], countyTotal = 0 }: FarmPageClientProps) {
+export function FarmPageClient({ shop, cleanDescription, issueUrl, canClaim, nearby = [], countyTotal = 0, ownWords }: FarmPageClientProps) {
   const { name, location, contact, offerings, hours } = shop
   const openingHours = hoursStatus({ canClaim, hours })
   const map = mapAction({ canClaim, lat: location.lat, lng: location.lng })
@@ -184,6 +186,8 @@ export function FarmPageClient({ shop, cleanDescription, issueUrl, canClaim, nea
           </div>
         </section>
       )}
+
+      {ownWords}
 
       {gallery.length > 0 && (
         <section className="bg-paper border-t border-border">

@@ -4,6 +4,7 @@ import type { FarmShop } from '@/types/farm'
 import { processFarmDescription } from '@/lib/seo-utils'
 import FarmAnalytics from '@/components/FarmAnalytics'
 import { FarmPageClient } from '@/components/FarmPageClient'
+import { FarmOwnWords } from '@/components/farm/FarmOwnWords'
 import { getFarmBySlug } from '@/lib/farm-data'
 import { getCachedFarmsByCounty } from '@/lib/server-cache-counties'
 import { slugifyCounty } from '@/lib/county-slug'
@@ -240,6 +241,7 @@ export default async function ShopPage({ params }: { params: Promise<{ slug: str
         canClaim={canClaim}
         nearby={nearby}
         countyTotal={county?.total ?? 0}
+        ownWords={<FarmOwnWords name={shop.name} sourced={shop.sourced} />}
       />
     </main>
   )

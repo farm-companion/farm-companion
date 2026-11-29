@@ -3,8 +3,8 @@
 //
 // Fill-only: a fact is written only where the farm row has no value today, so
 // nothing we already hold (curated, Google, FSA) is ever replaced by a scrape.
-// Offer tags are not written here: Farm has no loadable field for them and the
-// shop page does not show them yet (a design change, Paper first).
+// Offers go to Farm.facilities as the evidence-bearing facts themselves, so the
+// shop page can show the sentence that supports each one (Slice 2.6).
 import type { EnrichTarget } from './export-targets'
 import type { RuleFacts, SourcedFact } from './extract-rules'
 import type { FarmChange, FarmFieldName, FieldDiff, Provenance } from '../types'
@@ -14,14 +14,16 @@ export function buildRuleChange(target: EnrichTarget, facts: RuleFacts): FarmCha
   const at = new Date().toISOString()
   const fields: FieldDiff[] = []
   const provenanceNext: Provenance = {}
-  const add = (field: FarmFieldName, fact: SourcedFact | undefined, current: unknown): void => {
+  const add = (field: FarmFieldName, fact: SourcedFact | undefined, current: unknown, value: unknown = fact?.value): void => {
     if (!fact || (current !== null && current !== undefined && current !== '')) return
-    fields.push({ field, from: null, to: fact.value, reason: 'enrich:rules' })
+    fields.push({ field, from: null, to: value, reason: 'enrich:rules' })
     provenanceNext[field] = { source: 'derived', at, url: fact.url, fetchedAt: fact.fetchedAt }
   }
   add('description', facts.summary, target.hasDescription ? 'held' : null)
   add('phone', facts.phone, target.factSheet.phone)
   add('postcode', facts.postcode, target.factSheet.postcode)
+  // Facilities is empty on every row today; 07-load re-checks at apply time.
+  if (facts.offers.length) add('facilities', facts.offers[0], null, facts.offers)
   if (fields.length === 0) return null
   return { action: 'update', matchKey: target.slug, slug: target.slug, targetId: target.id, enriched: true, fields, provenanceNext }
 }

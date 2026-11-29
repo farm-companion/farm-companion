@@ -6389,3 +6389,12 @@ every pin is in-major except the two minimatch 11 ones, which lint exercises dir
 - Data findings: 0 of 3,288 active farms have venueVerifiedAt; stored descriptions are AI marketing copy with leaked prompt notes ("Word count", "SEO keywords", "Tone: Ogilvy + Apple") and must be cleaned before any farm is verified; "Report a fix" opens a GitHub issue; no /claim route.
 - Operator reviewed (29 Nov 2026): approved; keep the gated hero line ("Registered food producer in ..." until verified).
 - NEXT: clean stored AI descriptions before any farm is verified.
+
+## Slice 2.6 (2026-11-29): Shop page "in their own words" + offers, from approved Paper designs
+- DONE: lib/farm-sourced.ts parses scraped JSON defensively (quote only when provenance.description cites a page; offers need tag + http(s) url + evidence). Offer-based stock art with cutout modes transparent / white (multiply) / framed.
+- DONE: components/farm/FarmOwnWords.tsx (server): ink plate with quote, source + read date, stock-photo label, nofollow site link; "What X says it has" list with evidence. Renders nothing without sourced data. Slotted into FarmPageClient after About via ownWords prop; getFarmBySlug maps sourced.
+- DONE: pipeline writes offers to Farm.facilities (empty, unread column) fill-only with provenance url; FarmFieldName gains 'facilities'.
+- DONE: dependency @fontsource/ibm-plex-sans-condensed 5.3.0 (OFL-1.1); --font-ui was declared but never loaded.
+- DONE: 20 Vecteezy stock images licensed (commercial, no attribution), WebP in public/images/stock (1.9MB total; one texture + one cutout per page), originals in gitignored .stock-originals with licence records.
+- Verify: tsx --test farm-sourced (7/7), FarmOwnWords.test.tsx (3/3), rule-change (5/5), 07-load (22/22), backfill-false-descriptions (4/4, re-run with tsx; earlier vitest run printed nothing). tsc clean for touched files. localhost:3001/shop/brocksbushes-farm-shop 200, section absent (no data loaded yet).
+- BLOCKER: section not visible on any page until the rule changeset (incl. facilities) is reviewed and loaded with 07-load --apply.

@@ -57,3 +57,4 @@ next-env.d.ts
 # the installed version, and the build always regenerates it.
 public/maplibre-gl-worker.mjs
 public/maplibre-gl-worker.version
+.stock-originals/

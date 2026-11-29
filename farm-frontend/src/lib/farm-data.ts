@@ -1,4 +1,5 @@
 import type { FarmShop } from '@/types/farm'
+import { parseSourced } from './farm-sourced'
 import { prisma } from '@/lib/prisma'
 import { selectFarmHeroImage } from '@/lib/farm-hero-image'
 
@@ -176,6 +177,7 @@ export async function getFarmBySlug(slug: string): Promise<FarmShop | null> {
       venueType: farm.venueType,
       venueVerifiedAt: farm.venueVerifiedAt,
       openingHours: farm.openingHours,
+      sourced: parseSourced({ description: farm.description, provenance: farm.provenance, facilities: farm.facilities }),
     }
   } catch (error) {
     console.warn(`[farm-data] getFarmBySlug failed (expected during build without DB): ${error}`)
