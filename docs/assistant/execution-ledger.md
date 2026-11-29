@@ -7877,3 +7877,20 @@ county, and counting the directory total there would overstate the listing.
 
 Two words of copy and one comment; no logic, no data, no URLs. `git revert` restores the stop-gap
 wording.
+
+### 2026-11-29 — Promotion, analytics, build time and thin pages (PRs #250-#260, #272, this PR)
+
+**Shipped and verified live:**
+- #250, #255: GA4 never recorded. The banner wrote consent to localStorage while AnalyticsLoader and the CSP read the `fc_consent` cookie; then a 304 kept the pre-consent CSP cached. Banner now writes the cookie; analytics hosts are always in the CSP (consent still enforced by AnalyticsLoader; ads stay consent-gated). Headless test saw gtag load and a `g/collect` hit.
+- #251: Pinterest domain claim meta tag. #253, #256: `/feed.xml`, 500 farms with approved images, WebP enclosures, UTM-tagged links; connected to the Pinterest board "UK Farm Shops" (0 pins at time of writing; first fetch can take 24h).
+- #252: removed `experimental.inlineCss`. Homepage 898 KB to 92 KB raw; /counties now 36 KB compressed.
+- #259: unverified farm snippets lead with address, county and postcode. #260: /best titles match content (organic "Top 20" with 5 profiles; ice cream "Top 15" with 11) and guides with profiles now list 20 directory farms.
+- #272: `/find/[county]/[category]` no longer prerendered. Production build 4m to 50s (static generation was 3.3 of 4 min).
+
+**Queue 5 (thin directory pages), this PR.** Measured from live `/api/farms` (3,288 farms): ~540 county+category pairs, 291 with 1 farm, 90 with 2, 53 with 10+; 109 counties, 4 with 1 farm and 5 with 2. Stated minimum: `MIN_FARMS_TO_INDEX = 3` in `seo-pages.ts`. Below it, county and /find pages render `noindex,follow` and county pages leave the sitemap (/find pages were already absent from it). Nothing removed or redirected; no URL changes.
+
+**Outreach:** resource-page link requests sent 29 Nov to Sustain (sustain@sustainweb.org) and CPRE (info@cpre.org.uk) from social@farmcompanion.co.uk; tracker `docs/marketing/resource-page-outreach.md`. Ruling: no outreach to listed farms.
+
+**Verification:** `npx tsc --noEmit` clean; robots and sitemap checked on the Vercel preview (see PR).
+
+**Follow ups:** Search Console CTR check on #259/#260 pages around 27 Dec; Pinterest board fill; RESEND_API_KEY and X key rotation (operator, Queue 1).

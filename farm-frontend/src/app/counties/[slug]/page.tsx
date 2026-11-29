@@ -1,6 +1,7 @@
 import { Metadata } from 'next'
 import { SITE_URL } from '@/lib/site'
 import { notFound } from 'next/navigation'
+import { MIN_FARMS_TO_INDEX } from '@/lib/seo-pages'
 import Link from 'next/link'
 import {
   getCachedFarmsByCounty,
@@ -68,6 +69,7 @@ export async function generateMetadata({ params }: CountyPageProps): Promise<Met
     alternates: {
       canonical: `${SITE_URL}/counties/${slug}`,
     },
+    robots: { index: total >= MIN_FARMS_TO_INDEX, follow: true },
   }
 }
 
