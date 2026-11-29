@@ -134,6 +134,43 @@ redirect to its canonical replacement. Seven canonical slugs are new (nothing
 currently serves them): `bedfordshire`, `cheshire`, `city-of-edinburgh`,
 `cumbria`, `isle-of-anglesey`, `na-h-eileanan-siar`, `northamptonshire`.
 
+### A second surface, missed in the first version of this plan
+
+**Added 2026-11-29.** `/counties/<slug>` is not the only public URL carrying a
+county slug. The production build's route table showed a second one:
+
+```
+/find/[county]/[category]     747 prerendered paths
+```
+
+`/find/<county>/<category>` resolves its county through the same DB-derived slug
+(`seo-pages.ts:196`, `counties.find((c) => c.slug === countySlug)`), and
+`generateSEOPageSitemapEntries` puts every one of them in the sitemap, so they
+are indexed exactly like the county pages. Measured:
+
+```
+live /find/<county>/<category> URLs : 747
+of those, broken by the fold        : 287
+distinct folded county slugs        : 168
+```
+
+**287 more indexed URLs**, which the first version of this plan would have left
+404ing. They are covered by one parameterised rule per folded county, so a rule
+covers every category at once, including categories added later:
+
+```
+/find/bolton/:category  ->  /find/greater-manchester/:category
+```
+
+An audit of every route and sitemap source confirms these are the only two
+surfaces that embed a county slug: `src/app/counties/[slug]`,
+`src/app/counties/page.tsx` and `src/app/find/[county]/[category]` are the only
+files that build such a URL, and the sitemap emits county URLs only from
+`sitemap-generator.ts`, `enhanced-sitemap.ts` and `seo-pages.ts`.
+
+**Redirect total: 358 rules — 179 for `/counties`, 179 for `/find` — covering
+179 county pages and 287 `/find` pages.**
+
 Three of the five punctuated names from the earlier 404 incident are in the
 folded set, which is a reason for care rather than a new problem:
 `comhairle-nan-eilean-siar-western-isles`, `king-s-lynn-and-west-norfolk` and
@@ -178,16 +215,38 @@ name contains `&`, so nothing is broken today, but it is the same bug class that
 cost the site five pages, sitting in the file that was its victim. One-line fix:
 import `slugifyCounty`.
 
-### Ordering, so nothing 404s
+### Ordering
 
-1. Ship the redirects and the data files first, with the data untouched. While
-   the old values are still in the database the folded pages become unreachable
-   rather than broken, which is harmless: no URL 404s at any point.
-2. Then run the data migration.
-3. Then let the sitemap regenerate, and resubmit it.
+**Correction, 2026-11-29.** The first version of this section claimed shipping
+the redirects first means "no URL 404s at any point". That was wrong, and the
+error is worth stating because it is the deploy plan. Seven canonical slugs do
+not exist until the data migrates (`bedfordshire`, `cheshire`,
+`city-of-edinburgh`, `cumbria`, `isle-of-anglesey`, `na-h-eileanan-siar`,
+`northamptonshire`), and **13 of the 179 redirects point at one of them**. Ship
+the code first and those 13 URLs answer 308 into a 404 until the migration runs.
 
-Doing it the other way round leaves 179 URLs returning 404 for as long as it
-takes to deploy. This ordering never does.
+Measured, so the choice is made on numbers rather than on the claim above:
+
+| order | URLs briefly broken | which |
+|---|---:|---|
+| code first, then data | **13** | a 308 chaining to a 404 |
+| data first, then code | 179 | a plain 404 on a URL that is going away |
+
+So: **code first.** It exposes 13 URLs rather than 179, and the exposure lasts
+only from the deploy going live to the migration finishing, which is one `UPDATE`
+and is measured in seconds, not minutes. Both numbers can be driven to zero by
+teaching the route to resolve a canonical slug through the alias map so
+`/counties/cumbria` serves the Cumberland rows before they are rewritten. That
+is roughly fifteen lines in the hot path of every county page, to save 13 URLs
+for a few seconds, so it is not proposed; it is written down here in case the
+exposure ever matters more than the risk.
+
+1. Ship the redirects, the data files and the sitemap fix. Data untouched. The
+   179 folded pages stop being reachable and start answering 308, of which 13
+   land on a slug that has no farms yet.
+2. Run the data migration **immediately after**, not as a separate piece of work
+   on another day. This closes the 13.
+3. Let the sitemap regenerate, and resubmit it.
 
 ### Reversibility
 
