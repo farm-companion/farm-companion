@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma'
 
-// RSS feed of farm shops with a real photo, for Pinterest "Auto-publish from RSS".
-// AI-generated images (uploadedBy 'ai_*') are excluded: a pin must show the actual place.
+// RSS feed of farm shops with an image, for Pinterest "Auto-publish from RSS".
+// Legacy 'ai_generator' images are excluded, matching their site-wide suppression.
 const SITE = 'https://www.farmcompanion.co.uk'
 const UTM = 'utm_source=pinterest&utm_medium=social&utm_campaign=rss'
 
@@ -14,7 +14,7 @@ export async function GET() {
   const farms = await prisma.farm.findMany({
     where: {
       status: 'active',
-      images: { some: { status: 'approved', NOT: { uploadedBy: { startsWith: 'ai_' } } } },
+      images: { some: { status: 'approved', NOT: { uploadedBy: 'ai_generator' } } },
     },
     select: {
       name: true,
@@ -23,7 +23,7 @@ export async function GET() {
       description: true,
       createdAt: true,
       images: {
-        where: { status: 'approved', NOT: { uploadedBy: { startsWith: 'ai_' } } },
+        where: { status: 'approved', NOT: { uploadedBy: 'ai_generator' } },
         orderBy: [{ isHero: 'desc' }, { displayOrder: 'asc' }],
         take: 1,
         select: { url: true },
