@@ -7297,3 +7297,69 @@ real `pnpm install --frozen-lockfile` (exit 0) before the builds above were trus
 Risk is a redirect for a slug someone still wants, which `git revert` of this slice undoes
 completely since no data has moved. The slug-rule consolidation is the only behaviour-touching
 change and was proven a no-op against all 293 real names before being made.
+
+---
+
+## Slice 1.21 — County fold: the data migration, written and dry-run, not applied
+
+Goal: the reversible fold of `farms.county` from 280 free-text values to the 108 canonical counties.
+**Written and dry-run against production; deliberately NOT applied.** It must not run until Slice
+1.20's redirects are deployed, because 13 of the 358 rules point at a county slug no row carries
+until this script writes it.
+
+### DONE
+
+- `prisma/migrations/20261129000000_add_county_original/migration.sql`: adds the undo column. Column
+  only, no data movement, matching the convention of `20260815000000_add_venue_classification`.
+- **Named the column `countyOriginal`, not `county_original` as the proposal said.** The `farms`
+  table has **zero** snake_case columns (checked against `information_schema`, all 31 of them), so
+  snake_case would have been the only one. The proposal's name was wrong; the repo's convention wins.
+- `src/scripts/migrate-county-taxonomy.ts`: dry-run by default, `--apply`, `--revert`, following the
+  shape of `backfill-false-descriptions.ts`. The decision logic is a pure exported `planFold()` so
+  it is testable without a database.
+- **Folds all rows, not just active ones.** Verified first that this is safe and necessary: across
+  all 3,481 rows carrying a county there are exactly the same 280 values and **0 values that appear
+  only on inactive rows**. An inactive row left holding "Mole Valley" would reintroduce a 281st
+  value the moment it was reactivated.
+- **Reversible in one statement.** Each row's prior value goes to `countyOriginal` via
+  `COALESCE("countyOriginal", "county")`, so re-running can never overwrite the true original.
+  `--revert` is `UPDATE "farms" SET "county" = "countyOriginal", "countyOriginal" = NULL`.
+- **Atomic.** The 179 updates run in one `$transaction`: a half-applied fold would leave the data
+  disagreeing with the deployed redirects, which is worse than not folding at all.
+- **Refuses to guess.** A county value that is neither canonical nor in the alias map is quarantined
+  and **blocks `--apply`** rather than being folded, because no redirect covers its county page.
+  Production currently has 0 such values, but new rows arrive between now and the apply.
+- **Fixed a failure mode found by testing it**: `--revert` before the migration died in a raw Prisma
+  stack trace, which is the last thing anyone reaching for `--revert` needs. Both `--apply` and
+  `--revert` now share one `hasUndoColumn()` check and print what to do.
+
+### Verification commands run
+
+| command | result |
+|---|---|
+| `npx tsx --test src/scripts/migrate-county-taxonomy.test.ts` | 9 pass, 0 fail (incl. unknown-value quarantine and idempotency) |
+| `npx tsx --test "src/**/*.test.ts"` | **583 pass, 0 fail** |
+| dry run against production | `280 distinct county values across 3481 rows` / `101 already canonical, 179 to fold` / `740 rows will have their county rewritten` / `108 canonical counties will be in use afterwards`, **0 unknown**, exit 0 |
+| `--revert` with no column | exit **1**, prints the migration to apply; no stack trace |
+| `--apply` with no column | exit **1**, and **wrote nothing** (no "Rewrote" line); the guard was proven against production, not just read |
+| production untouched afterwards | `countyOriginal` absent, 280 distinct counties, 3288 active farms — all unchanged |
+| `npx tsc --noEmit`, `npx eslint` on both new files | clean |
+| `next build` | first run **exit 1** on the known `SecurityFatalError` gate, retry **exit 0**: `✓ Compiled successfully`, `✓ Generating static pages (1131/1131) in 107s`, 358 fold redirects still compiled as 308 |
+
+### Blockers and follow-ups
+
+- **Do not run `--apply` until Slice 1.20 is deployed.** That is the whole ordering constraint; the
+  script prints it on every dry run.
+- Still open from Slice 1.19: the 23 county-less farms, the Dumfries and Galloway 275-rows/59-active
+  ratio, and the hardcoded "100%" / "Verified Farms" tile.
+- Slice 1.22 remains: restore "counties" and the real numbers (108 counties, 3265 placed farms) on
+  `shop/page.tsx`, `ShopPageClient.tsx`, `counties/page.tsx`, and comment `getFarmStats()`.
+- Numbering: this work was first committed as Slices 1.17 and 1.18, which collided with master's
+  1.17 and PR #254's 1.18. The branch was rebuilt on `origin/master` and renumbered 1.19 / 1.20 /
+  1.21 before being pushed; the eight source files were verified byte-identical across the rebuild.
+
+### Risk and rollback
+
+The migration adds a nullable column and the script is dry-run by default, so merging this slice
+changes no data at all. Once applied, `--revert --apply` restores every folded row from
+`countyOriginal`; the column is kept afterwards so the undo stays available.

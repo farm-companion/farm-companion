@@ -32,6 +32,10 @@ model Farm {
   address   String? @db.Text
   city      String? @db.VarChar(100)
   county    String? @db.VarChar(100)
+  // The pre-fold value of county, written by migrate-county-taxonomy.ts so the
+  // 280-value -> 108-county fold can be undone with one UPDATE. NULL means the
+  // row was never folded: its county was already canonical, or it has none.
+  countyOriginal String? @db.VarChar(100)
   postcode  String? @db.VarChar(10)
   // Coordinates with valid geographic bounds
   // CHECK constraint: latitude >= -90 AND latitude <= 90

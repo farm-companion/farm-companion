@@ -1,0 +1,29 @@
+-- County taxonomy fold: the undo column (2026-11-29).
+--
+-- Why: farms.county held 280 distinct free-text values that were not counties.
+-- They mixed ceremonial counties, English district and borough councils, London
+-- boroughs, Scottish council areas, Welsh principal areas, Northern Irish
+-- districts, duplicate spellings of one place, and "Cymru". The fold rewrites
+-- 740 of the 3,481 rows that carry a county down to 108 canonical counties.
+--
+-- This migration adds the column only; it moves no data. The fold itself runs
+-- from src/scripts/migrate-county-taxonomy.ts, which writes each row's prior
+-- value here before overwriting county, so the whole fold is one statement to
+-- undo:
+--
+--   UPDATE "farms" SET "county" = "countyOriginal", "countyOriginal" = NULL
+--   WHERE "countyOriginal" IS NOT NULL;
+--
+-- (That is what the script's --revert does.) Keeping the prior value in the
+-- database rather than in a dumped file means the undo survives a lost laptop
+-- and needs no file to be found.
+--
+-- NULL carries meaning: a NULL countyOriginal means the row was never folded,
+-- either because its county was already canonical or because it has none.
+-- VARCHAR(100) matches county exactly, so no prior value can fail to fit.
+--
+-- No index: this column is read only by the revert, which scans for NOT NULL
+-- across a 3.5k-row table, and is never a query predicate on a page.
+
+-- AlterTable
+ALTER TABLE "farms" ADD COLUMN     "countyOriginal" VARCHAR(100);
