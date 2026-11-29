@@ -6325,3 +6325,8 @@ every pin is in-major except the two minimatch 11 ones, which lint exercises dir
 - DONE: DESIGN.md section 5 gains "Reference page pattern: /seasonal" (wayfinding strip, photo hero, banded sections, 28px headings, 3-up feature cards, 2/3/5 index grid, ink closing CTA).
 - Verify: npx tsc --noEmit (0); eslint on the 6 files clean; browser localhost:3001/seasonal before/after screenshots: layout unchanged, month pill ink, PEAK tags ink, links Sea Ink, CTA band ink; no new console errors.
 - NEXT: Slice 4.15, check which seasonal files are unused and delete them; then design the next page (shop detail or county) in Paper using the /seasonal pattern.
+
+## Slice 4.15 (2026-11-29): Delete five unused seasonal components
+- DONE (operator approved): deleted seasonal/{FindStockists, MonthWheel, NutritionRadial, SeasonProgress, InSeasonNow}.tsx (1,188 lines) and their exports in seasonal/index.ts. No file imported them or their secondary exports (MonthSelector, FindStockistsCompact, NutritionPills).
+- Verify: npx tsc --noEmit (0).
+- NEXT: design the next page (shop detail or county) in Paper using the /seasonal reference pattern, for operator review before code.
