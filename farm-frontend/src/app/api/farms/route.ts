@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
 import type { FarmShop } from '@/types/farm'
-import { performanceMiddleware } from '@/lib/performance-middleware'
-import { CACHE_NAMESPACES, CACHE_TTL } from '@/lib/cache-manager'
 import { prisma } from '@/lib/prisma'
 import { Prisma } from '@prisma/client'
 import { createRouteLogger } from '@/lib/logger'
@@ -207,19 +205,6 @@ async function farmsHandler(request: NextRequest) {
   }
 }
 
-// Export with performance middleware
-export const GET = performanceMiddleware.cached(
-  CACHE_NAMESPACES.FARMS,
-  (request: NextRequest) => {
-    const { searchParams } = new URL(request.url)
-    const query = searchParams.get('q') || ''
-    const county = searchParams.get('county') || ''
-    const category = searchParams.get('category') || ''
-    const bbox = searchParams.get('bbox') || ''
-    const limit = searchParams.get('limit') || '100'
-    const offset = searchParams.get('offset') || '0'
-    
-    return `farms:${query}:${county}:${category}:${bbox}:${limit}:${offset}`
-  },
-  CACHE_TTL.MEDIUM
-)(farmsHandler)
+// Cached by Vercel's CDN via the Cache-Control header above, not Redis:
+// the 2,000-farm map payload is about 1 MB and was read from KV on every miss.
+export const GET = farmsHandler
