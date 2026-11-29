@@ -7560,3 +7560,71 @@ deploy, turning a merge into a two-party operation with the site down in between
 The migration adds a nullable column and the script is dry-run by default, so merging this slice
 changes no data at all. Once applied, `--revert --apply` restores every folded row from
 `countyOriginal`; the column is kept afterwards so the undo stays available.
+
+## Slice 1.22 — The posting workflow has never run, because of where the file sits
+
+**Goal.** Put the dual posting workflow where GitHub will actually read it.
+
+### The finding
+
+`twitter-workflow/.github/workflows/dual-posting.yml` declared a cron at 10:00 and 19:00 UTC. It
+has never fired. GitHub reads workflows only from `.github/workflows` **at the repository root**,
+and this repository had no root `.github` directory at all. Three independent confirmations:
+
+- `gh workflow list --repo farm-companion/farm-companion --all` returns exactly two workflows, `CI`
+  and `Dependabot Updates`. "Dual Farm Spotlight Posting" is not among them.
+- `gh secret list` returns **nothing**. Not only is `CLAUDE_CODE_OAUTH_TOKEN` absent; so are
+  `DEEPSEEK_API_KEY`, every `TWITTER_*`, `BLUESKY_*`, `TELEGRAM_*` and `FAL_KEY`. None of the
+  secrets the job references has ever existed.
+- `twitter-workflow` is not a separate repository and there is no `twitter-workflow` repo under the
+  `farm-companion` owner, so it is not running from somewhere else either.
+
+This corrects a claim made twice in this session, that the posts were falling back to deterministic
+copy for want of a key. There were no posts. It also means Slice 1.17, which moved content
+generation off DeepSeek, was correct but inert, and that the heavily exposed `DEEPSEEK_API_KEY` was
+not in use by anything running.
+
+**The same fault exists five more times.** `farm-frontend/.github/workflows/` holds
+`sync-farms.yml`, `sync-seasons.yml`, `quarterly-sitemap-audit.yml`, `bing-indexnow-monitoring.yml`
+and `puredgeos-ci.yml`, all nested and all dormant. They are on `feat/farm-evidence` and have never
+reached master, so they are out of scope here, but anything believed to be syncing or auditing on a
+schedule is not.
+
+### Files changed
+
+- **Created** `.github/workflows/dual-posting.yml` at the repository root.
+- **Deleted** `twitter-workflow/.github/workflows/dual-posting.yml`.
+
+Two path corrections were required by the move, and both are silent failures if missed:
+
+- `defaults.run.working-directory: twitter-workflow`, so `npm ci` and `npm start dual` run against
+  the right `package.json` rather than the repository root, which has none.
+- `cache-dependency-path: twitter-workflow/package-lock.json` on `actions/setup-node`, since
+  `cache: 'npm'` looks for a lockfile at the root by default.
+
+### The schedule is deliberately left off
+
+The cron lines are commented out and only `workflow_dispatch` is active. Enabling a live schedule
+now would run the job twice a day with every secret empty, and several of the Twitter credentials
+it wants are exposed in public history and await rotation. Two failing runs a day is noise that
+hides real failures. Uncommenting two lines turns it on once the secrets are set.
+
+### Verification
+
+- The file parses, and the parsed object confirms: trigger list is `['workflow_dispatch']` only,
+  `working-directory` is `twitter-workflow`, Node is 22, `cache-dependency-path` points at
+  `twitter-workflow/package-lock.json`, and `CLAUDE_CODE_OAUTH_TOKEN` is wired into the run step.
+- `twitter-workflow/package-lock.json` exists, so `npm ci` has a lockfile to work from.
+- `npm start` is defined as `node src/index.js`.
+- Not verified: an actual run. That needs the secrets, which do not exist yet.
+
+### Risk and rollback
+
+The risk is low: with the schedule off, merging this changes no running behaviour, it only makes the
+workflow visible to GitHub and manually dispatchable. Rollback is `git revert`.
+
+### Follow-ups
+
+- Set the remaining secrets before uncommenting the cron. `CLAUDE_CODE_OAUTH_TOKEN` was generated
+  on 29 Nov 2026. The `TWITTER_*` set must be rotated first, not copied from the old values.
+- Decide whether the five dormant `farm-frontend` workflows should move too, or be deleted.
