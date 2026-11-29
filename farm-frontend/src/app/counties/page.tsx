@@ -79,6 +79,11 @@ function groupFarmsByCounty(farms: FarmShop[]) {
 export default async function CountiesPage() {
   const farms = await getFarmData()
   const farmsByCounty = groupFarmsByCounty(farms)
+  // groupFarmsByCounty drops any farm with no county, so this page lists
+  // fewer farms than the directory holds. Count what is actually grouped
+  // rather than the directory total, which would overstate the listing.
+  const listedFarmCount = Object.values(farmsByCounty)
+    .reduce((total, group) => total + group.length, 0)
 
   return (
     <main className="bg-paper">
@@ -105,7 +110,7 @@ export default async function CountiesPage() {
         <div className="relative h-full flex items-end">
           <div className="w-full max-w-[580px] m-5 md:m-10 p-6 md:p-8 bg-paper/92 backdrop-blur-sm border border-border shadow-sm">
             <p className="text-caption uppercase tracking-[0.18em] text-ink-muted mb-3">
-              {farms.length.toLocaleString('en-GB')} farm shops
+              {listedFarmCount.toLocaleString('en-GB')} farm shops
             </p>
             <h1 className="font-clash text-4xl md:text-5xl lg:text-6xl font-semibold text-ink tracking-tight leading-[1.05] mb-4">
               Farm Shops by County
@@ -219,7 +224,7 @@ export default async function CountiesPage() {
         {/* Summary */}
         <div className="mt-12 text-center">
           <p className="text-ink-muted">
-            Found {Object.keys(farmsByCounty).length} counties with {farms.length} farm shops across the UK.
+            {listedFarmCount.toLocaleString('en-GB')} farm shops in {Object.keys(farmsByCounty).length} areas across the UK.
           </p>
         </div>
       </div>
