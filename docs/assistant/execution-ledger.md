@@ -7749,3 +7749,8 @@ workflow visible to GitHub and manually dispatchable. Rollback is `git revert`.
 - Set the remaining secrets before uncommenting the cron. `CLAUDE_CODE_OAUTH_TOKEN` was generated
   on 29 Nov 2026. The `TWITTER_*` set must be rotated first, not copied from the old values.
 - Decide whether the five dormant `farm-frontend` workflows should move too, or be deleted.
+
+## Slice 4.19 (2026-11-29): Unsourced AI descriptions cleared
+- Operator instruction: clear the remaining AI descriptions. Of 1,271 stored descriptions, 856 had no provenance source (the old generated marketing copy: "Where Essex's Freshest Flavors Come Home", leaked "Word count"/"SEO keywords"/"Tone" notes, unchecked claims such as "organic"). All 856 backed up to docs/verification/descriptions-backup-2026-11-29.json (856 rows, all with text), then set to null in production.
+- Kept: 415 pipeline descriptions with provenance source "derived" (mostly "X is a farm shop."). None had a cited website URL, so no farm's own words were touched. Some derived lines are wrong (les-halles-aux-poissons is a fish market) and need a separate review before those farms are verified.
+- Verify: 415 descriptions left, 0 unsourced, 0 with prompt notes. /shop/barleylands-farm-shop, /shop/bloom-veg and /shop/pitney-farm-shop return 200 with no AI copy.
