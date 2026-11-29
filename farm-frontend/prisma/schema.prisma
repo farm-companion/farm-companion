@@ -32,6 +32,20 @@ model Farm {
   address   String? @db.Text
   city      String? @db.VarChar(100)
   county    String? @db.VarChar(100)
+  // farms.countyOriginal EXISTS in the database (migration
+  // 20261129000000_add_county_original) but is deliberately NOT declared here.
+  //
+  // Declaring it would put the column in the SELECT list of every
+  // prisma.farm.findMany(), so any deploy reaching a database without it fails
+  // every farm query. Worse, the catch blocks in queries/counties.ts swallow
+  // that error as "expected during build without DB", so county pages would
+  // render EMPTY instead of erroring: silent, and the exact SEO loss the county
+  // fold exists to prevent. Keeping it undeclared makes the code deploy and the
+  // database migration independent, in either order.
+  //
+  // It holds the pre-fold value of county so the 280-value -> 108-county fold
+  // can be undone with one UPDATE. Only migrate-county-taxonomy.ts touches it,
+  // through raw SQL. Declare it here only once it exists in every environment.
   postcode  String? @db.VarChar(10)
   // Coordinates with valid geographic bounds
   // CHECK constraint: latitude >= -90 AND latitude <= 90

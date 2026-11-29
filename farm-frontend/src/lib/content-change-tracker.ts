@@ -8,6 +8,7 @@
 
 import { notifyBingOfUrl, notifyBingOfUrls } from './bing-notifications'
 import { logger } from '@/lib/logger'
+import { slugifyCounty } from '@/lib/county-slug'
 
 const trackerLogger = logger.child({ route: 'lib/content-change-tracker' })
 
@@ -179,7 +180,7 @@ export function createFarmChangeEvent(
   // Determine parent URLs
   const parentUrls: string[] = []
   if (county) {
-    const countySlug = county.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+    const countySlug = slugifyCounty(county)
     parentUrls.push(`${baseUrl}/counties/${countySlug}`)
   }
   parentUrls.push(`${baseUrl}/shop`) // Main shop page

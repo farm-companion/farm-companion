@@ -69,8 +69,10 @@ export default function PrivacyPage() {
             Who We Are
           </h2>
           <p className="text-lg leading-[1.9] text-foreground">
-            Farm Companion helps people find farm shops across the UK. For this site, we act as the
-            data controller. Contact:{' '}
+            Farm Companion helps people find farm shops across the UK. It is run by EAZY ACCESS LTD, a
+            company registered in England and Wales (company number 13205428), registered office 71–75
+            Shelton Street, Covent Garden, London WC2H 9JQ, ICO registration ZC137268. EAZY ACCESS LTD is
+            the data controller for this site. Contact:{' '}
             <a
               href="mailto:hello@farmcompanion.co.uk"
               className="border-b border-foreground hover:opacity-70 transition-opacity"

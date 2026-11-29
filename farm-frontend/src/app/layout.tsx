@@ -93,6 +93,8 @@ export const metadata: Metadata = {
   other: {
     'theme-color': '#D33A2C',
     'color-scheme': 'light dark',
+    // Pinterest website claim for the Farm Companion business account.
+    'p:domain_verify': 'ed52036478012eb58230c862e8e93ffd',
   },
   icons: {
     icon: [

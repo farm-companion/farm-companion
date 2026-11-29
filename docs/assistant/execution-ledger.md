@@ -5201,6 +5201,417 @@ product decision, not a security one, and is left open.
 
 ---
 
+## Slice BRAND-D2 — Plates on real cards, Cornwall subset
+
+**Goal.** Put real map plates on real farm cards for one county, before any bulk run.
+
+**Subset on purpose.** Eight Cornwall farms, not the full set. Overpass is a free shared service
+and several hundred requests in a batch is exactly the behaviour that gets a client blocked, so
+the first run was sized to prove the pipeline and measure the real cost per farm.
+
+**Two faults found by running it, neither visible from reading the code.**
+
+*Overpass 502s mid-batch.* The second request of the first run returned 502, which Overpass does
+whenever its slots are full, and the script treated it as fatal. Added an exponential backoff over
+429, 502, 503 and 504 with four attempts, while a 400 still fails fast because that is our query
+being wrong. This is the single most important change for any larger run.
+
+*Satori silently drops an SVG data URI.* The card was wired to load the stored plate as
+`<img src="data:image/svg+xml;base64,...">`. It rendered a blank plate with the attribution strip
+correctly in place, proving the fetch and the encoding worked, and reported nothing at all in the
+log. Stripping the leading ODbL comment made no difference. Replaced with the mechanism already
+proven in this route: the plate is parsed back into shapes and inlined as `<path>` and `<circle>`
+children, which is how the mark and the fallback sunrise have always rendered.
+
+**`parsePlate` is tested, not regexed inline in the route.** It drops the background rect
+deliberately, since the card paints its own paper and a second opaque rect would cover the
+composition. Three tests cover the round trip, the dropped rect and tolerance of the ODbL comment
+at the head of a stored file.
+
+**Attribution is on the card, not just in the file.** ODbL makes a rendered plate a Produced Work.
+The card shows `© OpenStreetMap contributors` on its own paper strip rather than over the map,
+where road ink would swallow it, and only when a plate is actually shown: the sunrise fallback
+uses no OSM data and carries no attribution.
+
+**Graceful degradation.** A farm with no plate yet falls back to the sunrise. `loadPlate` returns
+null on a non-200, a parse failure or an exception, so the card can never fail because the plate
+library is incomplete. Verified against a deliberately missing slug.
+
+**Files:** `src/lib/map-plate.ts` (+`parsePlate`), `src/lib/map-plate.test.ts` (+3 tests),
+`src/app/og/route.tsx`, `src/app/shop/[slug]/page.tsx` (passes `&plate=<slug>`),
+`scripts/generate-map-plates-batch.ts` (new), and 8 generated plates in `public/images/plates/`.
+
+**Verified:** `npx tsc --noEmit` exit 0; `npx eslint` exit 0 on all five source files;
+`pnpm test:unit` **516 pass, 0 fail** (507 before). Four cards rendered against the dev server:
+three plated Cornwall farms showing three distinct landscapes, and one deliberately missing plate
+falling back cleanly. `route.tsx` 276 lines and `map-plate.ts` 282, both inside the 300 soft limit
+but close enough that the next addition to either should extract a sibling.
+
+**Decision owed before scale: where plates live.** Eight plates are 280 KB in `public/`. The full
+set is roughly 3,500 farms, so committing them to the repo is not viable. They should go to the
+Hetzner blob alongside `pitti-farm-images/`, and `loadPlate` should read from there. That is the
+first task of any bulk run, ahead of generating anything.
+
+**Also owed at scale:** a resumable batch, since a run of thousands will be interrupted. The
+existing skip-if-exists behaviour gets most of the way, but it checks the local filesystem and
+will need to check blob storage instead.
+
+**Note on the shared checkout.** Another session was mid-refactor of `DirectoryIndex` /
+`CountySummary` in this working tree during this slice, which briefly made `tsc` red in
+`src/app/shop/page.tsx` and `src/lib/county-summary.test.ts`. Those files were left untouched and
+uncommitted here; both were clean by the end of the slice.
+
+**Risk and rollback.** The card falls back to the sunrise whenever a plate is missing or
+unparseable, so reverting is safe: deleting `public/images/plates/` alone returns every card to
+the previous design without touching code.
+
+---
+
+## Slice BRAND-D2a — Confirmed SSRF in the plate loader, fixed
+
+**Found by** the automated security review on the D2 push, flagged MEDIUM as an unvalidated URL
+component. It is real, and the mechanism is worse than a directory escape.
+
+**Confirmed, not assumed.** `loadPlate` interpolated the caller-supplied `plate` slug into
+`${origin}/images/plates/${slug}.svg`. URL normalisation collapses `..` segments, and a `#` ends
+the path, so a slug of `../../api/health#` resolves to `https://host/api/health` with the `.svg`
+suffix discarded as a fragment. Verified both in isolation and against the running app, where a
+slug of `../../../robots.txt#` produced a 200. That is an arbitrary same-origin server-side GET
+driven by a query parameter on a public endpoint.
+
+**Severity in practice.** The response is only mined for `<path>` and `<circle>` elements and
+drawn as a picture, so it is a poor exfiltration channel, but it is still an unauthenticated
+server-side request to any same-origin path, including internal API routes, from the app's own
+network position. The `origin` also came from `request.url`, which follows the incoming Host
+header, so a spoofed Host would have pointed the fetch off-origin entirely.
+
+**Fixed in two places, because the two risks are different.**
+- `isPlateSlug` in `src/lib/map-plate.ts` requires `^[a-z0-9][a-z0-9-]{0,99}$`. No dot, slash,
+  hash, percent or uppercase survives it, which closes the traversal completely. It is exported
+  and tested rather than inlined in the route, with 5 accepted slugs and 14 refused including
+  the exact payloads proven above.
+- The fetch origin is pinned to the configured `SITE_URL` in production, so a spoofed Host cannot
+  redirect it. Development keeps the request origin, because `SITE_URL` hardcodes port 3000 while
+  the dev server may be elsewhere; that is noted in the code rather than left as a surprise.
+
+**Verified:** the traversal payload now falls back to the sunrise (18,458 byte render) while a
+valid slug still loads its plate (51,014 bytes), so the guard engages without breaking the
+feature. `npx tsc --noEmit` exit 0, `npx eslint` exit 0, `pnpm test:unit` **518 pass, 0 fail**
+(516 before).
+
+**Lesson for the remaining slices.** The plate loader was written to degrade gracefully on any
+failure, and that same forgiving behaviour hid the problem: a malicious slug returned a perfectly
+normal 200 card. Graceful degradation and input validation are not substitutes for each other.
+
+**Note:** `src/lib/map-plate.ts` is now 297 lines and `route.tsx` 286, both within a few lines of
+the 300 soft limit. The next addition to either should extract a sibling module rather than
+inline.
+
+---
+
+## Slice BRAND-E — Social profile kit, and the shared brand module
+
+**Goal.** Produce the profile assets a person uploads to the four platforms worth drawing for,
+rendered from the same engine as the cards so the two can never drift.
+
+**Shared furniture first.** `src/app/og/brand.tsx` holds the palette, `REGISTRATION_OFFSET`, the
+arch path, the font loader, and the `Mark`, `Sunrise` and `Masthead` components. It sits beside
+the OG route rather than in `src/lib` so `new URL('./ClashDisplay-Semibold.ttf', import.meta.url)`
+still resolves against the font in that directory. `route.tsx` was refactored onto it in the same
+slice, so the constants exist once: copying them into a second renderer is precisely how this
+project came to ship three palettes at once.
+
+**`src/app/og/social/route.tsx`** renders `avatar`, `x-header` and `fb-cover`, validating the
+format against a known set and returning 400 otherwise.
+`scripts/export-social-kit.sh` writes them to `brand/social/` as PNGs; it takes an optional base
+URL so the kit can be exported from a deployment rather than the dev server.
+
+**One avatar for all four platforms, deliberately.** X, Instagram, Facebook and Pinterest all
+circle-crop and all show it at roughly 32px in a feed, so per-platform variants would differ in
+nothing. Checked at 32px, which is the only size that decides recognition.
+
+**Two compositions reworked after looking at them.** The X header had its type right of centre to
+clear the profile picture, which left half the banner dead; moving it to x=180 while keeping it
+above y=380 clears the avatar and fills the frame. The Facebook cover had a mirrored pair of
+sunrises that read as decoration and were both sliced by the phone crop; the motif was dropped
+entirely and the type carries it, which also means the desktop and phone renders are identical
+because everything sits inside the central 640.
+
+**Files:** `src/app/og/brand.tsx`, `src/app/og/social/route.tsx`, `src/app/og/route.tsx`,
+`scripts/export-social-kit.sh`, `brand/social/README.md` and three exported PNGs.
+
+**Not in this kit, and why.** Post formats (Pinterest 2:3, Instagram 4:5 and 9:16) and Pinterest
+board covers are templates the posting daemon fills per post, not static files, so they belong
+with the daemon work. Instagram has no banner.
+
+**Verified:** `npx eslint` exit 0 on all three source files. `pnpm test:unit` **512 pass, 0 fail**.
+All five surfaces rendered against the dev server: the plated card at 58,984 bytes, the traversal
+probe still falling back at 18,458, and the three profile formats at their exact sizes. An unknown
+format returns 400.
+
+### Two things about the branch, recorded because they cost time
+
+**PR #223 merged only part of this work.** It merged at 07:09 carrying Slices A, A2, B, C2 and D.
+`5ebd2bc` (D2) and `cfcaaa9` (the SSRF fix) were pushed afterwards and missed it. **Master was
+never vulnerable**: the flaw was introduced in D2 and fixed in `cfcaaa9`, and neither reached
+master, whose OG route has no plate loading at all and whose only `fetch` is the font.
+
+**The shared checkout changed branch mid-slice.** Another session moved it to
+`perf/shop-county-index`, which is why a run briefly showed 512 tests and a card with no plate:
+that was master's older `route.tsx`, not this work. This slice is therefore on a new branch,
+`brand/social-kit`, cut from `cfcaaa9` so it carries D2, the security fix and Slice E without
+re-proposing that session's `perf(shop)` commit. The six-test difference between 518 and 512 is
+exactly their `county-summary.test.ts`, which this branch does not contain.
+
+**`tsc` reports four maplibre-gl errors that are not from this work.** `node_modules` holds
+maplibre 6.16.0 from the other session's upgrade while this branch pins `^5.16.0`, so the source
+and the installed package disagree. No error touches any file in this slice, and CI installs from
+this branch's own lockfile.
+
+**Risk and rollback.** The social route is additive and nothing links to it. Reverting the commit
+removes the kit; `route.tsx`'s refactor is a pure substitution of imported constants for local
+ones, with no behavioural change, proven by the card rendering identically.
+
+---
+
+## Slice BRAND-F — The posting daemon, wired to the card instead of an image model
+
+**Goal.** Make `farmcompanion-social` produce a real post, using the card the site already draws.
+
+**The Runware step was deleted, not implemented.** The skeleton planned to generate a fresh
+illustration per post. The site already renders exactly the right picture at `/og`: the farm's own
+map plate behind its name, in the house palette and display face. Generating an image per post
+would cost money per post, vary in quality, and make the feed look like a stock library rather
+than one press. `services/runware.ts` is gone, `RUNWARE_API_KEY` is no longer required, and
+`services/card.ts` just builds the URL.
+
+**`card.ts` validates the slug before it reaches a URL**, with the same
+`^[a-z0-9][a-z0-9-]{0,99}$` the card route enforces. A malformed slug is dropped rather than
+sent, so the daemon can never be the thing that feeds a traversal attempt to the route. Belt and
+braces: the route refuses it too.
+
+**Publishing is off by default and says so loudly.** `SOCIAL_PUBLISH` must be exactly `"true"`.
+This runs on a cron against live accounts, and the failure mode of a default-on misconfiguration
+is a public post that cannot be unsent. A dry run prints the exact payload instead, and
+`publishPost` returns it either way so it can be asserted.
+
+**An empty caption is refused** with `EmptyPostError` rather than posting a bare image. An empty
+caption means the copy step failed, not that there was nothing to say.
+
+**Platforms are `twitter` and `facebook` only, deliberately.** The 1.91:1 link card suits both.
+Pinterest wants 2:3 and Instagram 4:5, and posting a landscape card to either gets it letterboxed
+or cropped, so they stay off the list until the card route grows those formats. Overridable with
+`SOCIAL_PLATFORMS`.
+
+**A design fault found by the first test run.** `config.ts` called `env()` at module scope, so
+importing anything that touched config threw `Missing env: ANTHROPIC_API_KEY` before a line ran:
+the package was untestable without live secrets, and one missing variable crashed on import
+rather than erroring at the point of use. Converted to getters, which left every call site
+unchanged. The test count went from 7 to 10 purely because `ayrshare.test.ts` could finally be
+imported.
+
+**Files:** `src/services/card.ts` and `card.test.ts` (new), `src/services/ayrshare.ts` rewritten
+with `ayrshare.test.ts` (new), `src/config.ts`, `src/types.ts`, `src/index.ts`,
+`src/services/runware.ts` deleted, and a `test` script added. The package is committed to the
+repository for the first time; `node_modules`, `dist` and `.env*` are already ignored.
+
+**Verified:** `npx tsc --noEmit` exit 0. `npm test` **10 pass, 0 fail**. A dry run with dummy keys
+printed the full payload and posted nothing, and the empty-caption guard refused as expected. The
+exact URL the daemon builds was fetched and returned a 1200x630 card.
+
+**Deliberately still a stub: `getFarm`.** It returns null, so the pipeline exits early and the
+daemon cannot yet run end to end. Implementing it means giving this package database access,
+which is its own decision, and this slice was about the image and publish path. Said plainly
+rather than half-done.
+
+**Note on where this was committed from.** The shared checkout was on another session's branch
+with six files mid-edit, and switching it once already pulled that session's commit onto a brand
+branch. This slice was therefore committed from a throwaway `git worktree` on `brand/social-kit`,
+leaving the checkout untouched.
+
+**Risk and rollback.** Nothing posts without `SOCIAL_PUBLISH=true`, and the daemon cannot reach a
+farm yet, so this cannot act on its own. Reverting the commit removes the package from the
+repository and leaves it untracked as before.
+
+---
+
+## Slice BRAND-F2 — The cron endpoint was open to anyone who found the URL
+
+**Found by** the automated security review on the Slice F push, flagged MEDIUM.
+
+**Real, and worth fixing before it could bite.** `/api/cron` is a public Vercel path and the
+handler did no authentication, so anyone who found the URL could invoke the pipeline. Today that
+is harmless: `getFarm` is a stub returning null and publishing is off unless `SOCIAL_PUBLISH` is
+`"true"`. But the whole point of this package is that both of those change, and at that moment an
+open endpoint would let a stranger post to live social accounts and spend Anthropic credits.
+Fixing it while it is still inert is far cheaper than remembering to later.
+
+**Gated on the shared secret Vercel sends with a scheduled invocation**, and it **fails closed**:
+with no `CRON_SECRET` configured, nothing runs. An unauthenticated endpoint that posts publicly
+is worse than a cron that does not fire.
+
+**A plain string comparison is deliberate**, matching Vercel's documented pattern. The secret is
+high entropy and each attempt is one HTTPS request, so a timing side channel is not a realistic
+route in, and reaching for `timingSafeEqual` here would be ceremony.
+
+**Error responses no longer echo `String(err)`.** The message can name environment variables and
+internal hosts. It is logged in full and the caller gets `Internal error`.
+
+**The same eager-config bug, one level up.** Fixing `config.ts` in Slice F was not enough:
+`claude.ts` still built its Anthropic client at module scope, reading `config.anthropicApiKey` the
+moment anything imported it, so the handler could not be loaded in a test at all. The client is
+now built on first use. Lazy config is worthless while its consumer is eager.
+
+**Files:** `src/index.ts`, `src/index.test.ts` (new, 5 tests), `src/services/claude.ts`.
+
+**Verified:** `npx tsc --noEmit` exit 0; `npm test` **15 pass, 0 fail** (10 before). The tests
+cover no header, a wrong secret, a bare token with no `Bearer` scheme, and the fail-closed case
+where `CRON_SECRET` is unset and even the otherwise-correct header is refused.
+
+**Risk and rollback.** The endpoint now requires `CRON_SECRET` to be set in the Vercel project
+before the cron can fire. That is an operator step, and until it is done the cron returns 401,
+which is the intended failure direction given the pipeline cannot do anything useful yet anyway.
+
+---
+
+## Slice BRAND-G — Asset audit: what is actually referenced
+
+**Goal.** Check every brand asset is used, and that nothing points at a file that is not there.
+Done in both directions: files with no reference, and references with no file.
+
+**Three files I orphaned myself, now removed.** `about.jpg` (4.4 MB), `add.jpg` (4.5 MB) and
+`feedback.jpg` (0.6 MB) existed only as the `og:image` for their pages. Slice C2 repointed those
+pages at the dynamic card route and left the files behind, which is exactly the kind of debris an
+audit is for. Verified unreferenced across the whole repository, not just `src`: the only
+remaining mentions are my own ledger entries describing them. `public/` drops from 54 MB to
+44.5 MB.
+
+**Deliberately kept:** `counties.jpg` and `seasonal-header.jpg`, which are still rendered as page
+heroes (`about/page.tsx:105`, `counties/page.tsx:90`, `SeasonalHero.tsx:38`) even though they are
+no longer social cards. Only their card role was wrong, which Slice C2 already fixed.
+
+**The brand set is fully wired.** Every icon the manifest and `layout.tsx` declare exists on disk:
+`favicon.svg`, `favicon.ico`, 16, 32, `apple-touch-icon`, both android-chrome sizes and
+`icon-maskable-512`. The eight Cornwall plates are resolved at runtime by farm slug rather than
+named in source, which is why a naive scan calls them unreferenced; `loadPlate` reads them and
+the Boscastle card was rendered from one. `brand/social/` sits outside `public/` on purpose: the
+avatar, X header and Facebook cover are uploads a person makes, not files the site serves.
+
+### Found, NOT fixed, because they are not this work's to delete
+
+CLAUDE.md is explicit that uncertain deletions get recorded rather than made. These are
+pre-existing and unreferenced anywhere in `src`:
+
+| File | Size |
+| --- | --- |
+| `oranges-background.jpg` | 7.4 MB |
+| `produce-secondary-image.jpg` | 3.4 MB |
+| `about-header.jpg` | 0.6 MB |
+| `overlay-banner.jpg` | 0.3 MB |
+| `images/pitti/hero-homepage-dev-seed50920962.webp` | 0.2 MB |
+| `images/pitti/hero-homepage-dev-seed50920962-v1.webp` | 0.5 MB |
+| `public/https:/www.farmcompanion.co.uk/9f14…e2f.txt` | 0.1 KB |
+
+That is **12.4 MB** more that could go. The two superseded Pitti heroes are older takes of the one
+`AnimatedHero.tsx` actually uses (`-v2`). The last entry is a `curl -o` accident that created a
+directory literally named `https:`, and is served at that path.
+
+**One broken reference, and it is dead code.** `getPlaceholderMapUrl` in `src/lib/static-map.ts`
+returns `/images/map-placeholder.svg`, which does not exist. Nothing calls the function:
+`LocationCard.tsx` is the only importer of that module and imports three other exports. So no
+user hits a 404 today, but the function is a trap for whoever wires it up next. Either delete it
+or generate the placeholder; the plate renderer could produce one on brand.
+
+**Verified:** `npx tsc --noEmit` exit 0, `pnpm test:unit` 518 pass 0 fail, and the
+`og-image-assets` guard still green, which matters because it is the test that would catch a
+deletion breaking a card.
+
+---
+
+## Slice BRAND-G2 — The remaining orphans cleared
+
+**Goal.** Remove the 12.4 MB of pre-existing unreferenced assets that BRAND-G recorded but left.
+
+**Checked three ways before deleting, because none of these were this work's files.**
+1. Repo-wide grep, not just `src`, excluding the ledger's own descriptions of them.
+2. `FC1/` hits were discounted: it is a tracked submodule, a separate repository whose source
+   references its own `public/`, not ours.
+3. **The database.** `backfill-pitti-uploaded-by.ts` treats `/images/pitti/` as a stored image
+   URL fragment, so an `Image` row could have pointed at one of the two superseded hero takes.
+   Queried directly: zero rows for any of the seven names, and **zero rows anywhere under
+   `/images/pitti/`**. Without that check, deleting the heroes would have been a guess.
+
+**One real reference found and handled.** `farm-frontend/test-map-simple.js` is tracked and smoke
+tests that `/overlay-banner.jpg` returns a status code. Deleting the image would have left a
+tracked script asserting against a 404, so the asset was removed from its list; `/favicon.ico`
+remains. The script still parses.
+
+**Removed:** `oranges-background.jpg` (7.4 MB), `produce-secondary-image.jpg` (3.4 MB),
+`about-header.jpg` (0.6 MB), `overlay-banner.jpg` (0.3 MB), both superseded Pitti hero takes
+(the unsuffixed one and `-v1`; `AnimatedHero.tsx` uses `-v2`), and the `curl -o` accident that
+created a directory literally named `https:` under `public/`.
+
+**Left alone deliberately:** `farm-frontend/PERFORMANCE_OPTIMIZATION_SUMMARY.md` quotes
+`overlay-banner.jpg` in a code sample. It is a historical record of an optimisation that was done
+at the time, and rewriting history docs to match today's tree makes them worth less, not more.
+
+**`public/` is now 33 MB, down from 54 MB** at the start of the audit: 9.5 MB in BRAND-G and
+12 MB here. Everything that remains is referenced: the icon set, `og.jpg`, the eight plates
+resolved at runtime by slug, and the three heroes actually rendered (`main_header.jpg`,
+`counties.jpg`, `seasonal-header.jpg`, plus the `-v2` Pitti hero).
+
+**Verified:** `npx tsc --noEmit` exit 0, `pnpm test:unit` 518 pass 0 fail, `node --check` on the
+edited script, and a final grep confirming nothing in `src` or `public` names any deleted file.
+
+**Still open from BRAND-G:** `getPlaceholderMapUrl` in `lib/static-map.ts` returns
+`/images/map-placeholder.svg`, which does not exist. Nothing calls it, so it is dead code rather
+than a live 404, and it was left for a decision: delete the function, or generate the placeholder
+from the plate renderer.
+
+---
+
+## Slice BRAND-G3 — The missing map placeholder, generated from the press
+
+**Goal.** Make `getPlaceholderMapUrl`'s promise true: it returned
+`/images/map-placeholder.svg` for a file that had never existed.
+
+**Generated, not drawn, and from invented geography.** `scripts/build-map-placeholder.ts` calls
+the same `renderPlate` as every real plate, so the inks, stroke weights and the vermilion marker
+match. The geometry is hand-written rather than fetched: a placeholder must not quietly show a
+real place's coastline, and a build step should not depend on Overpass. 2:1 to match the
+function's 400x200 default, and the viewBox scales, so one file serves every call site.
+
+**A false attribution, caught before it shipped.** `renderPlate` wrote the ODbL credit into every
+plate's `<title>`, so the first placeholder claimed "© OpenStreetMap contributors" while
+containing no OpenStreetMap data at all. That is a false provenance claim, and false credit
+devalues the real one everywhere else. `PlateOptions` now takes `attribution`, defaulting to the
+ODbL line so a genuine plate cannot lose it by accident, and accepting `null` for invented
+geometry, which titles the file "Illustrative map, not a real location" instead. Verified both
+ways: the Boscastle plate still credits OSM, the placeholder does not.
+
+**A guard so it cannot rot again**, asserting the file exists, parses into at least five shapes,
+carries the vermilion marker, and does *not* claim OSM.
+
+**Why not a blanket "every /images/ path resolves" test.** It would fail on two honest cases:
+`pitti-counties.ts:35` builds `/images/pitti/county-<slug>.webp` for per-county art not yet
+generated, and `HeroVideoBackground.tsx:159` names `/images/farm-hero-poster.jpg` inside a JSDoc
+example. A test that cries wolf on both gets disabled, so the guard is scoped to the one contract
+that was actually broken.
+
+**Note on the dead function.** `getPlaceholderMapUrl` is still uncalled: `LocationCard.tsx` is
+the only importer of `static-map.ts` and imports three other exports. The asset now exists so
+whoever wires it up gets a real map rather than a 404; the function was left in place rather than
+deleted, on the user's instruction to generate the placeholder.
+
+**`src/lib/map-plate.ts` is now 308 lines**, past the 300 soft limit. Still well inside the 500
+hard limit, but the next addition should extract a sibling module rather than grow it further.
+
+**Verified:** `npx tsc --noEmit` exit 0, `pnpm test:unit` 520 pass 0 fail (518 before; the two
+new ones are the attribution choice and the placeholder guard), and the placeholder rendered at
+400x200 and 800x400.
+
+---
+
 ### 2026-11-02 — Image estate: 86 farm pages were serving 404 heroes, and the fix was data
 
 Found by measuring the estate rather than reading the schema. Full findings and the two open
@@ -6278,12 +6689,8 @@ every pin is in-major except the two minimatch 11 ones, which lint exercises dir
 
 ### Follow-ups
 
-- The 61 stale alerts will not clear themselves. Merging this slice touches
-  `farm-produce-images/package.json` on `master`, which should force a dependency-graph rescan; any
-  that survive have to be dismissed as inaccurate (`PATCH /repos/.../dependabot/alerts/:n` with
-  `state=dismissed`, `dismissed_reason=inaccurate`), one per alert.
-- Fix the `farm-produce-images` ESLint config, the unparseable twitter-workflow script, the
-  `@tiptap/pm` peer, and the two gitlinks.
+- Fix the `farm-produce-images` ESLint config, the `@tiptap/pm` peer, and the two gitlinks. The
+  unparseable twitter-workflow script was already fixed on `master` and came in with the merge.
 
 
 ## Slice 2.0 (2026-11-29): Farm content depth, baseline coverage
@@ -6405,3 +6812,872 @@ every pin is in-major except the two minimatch 11 ones, which lint exercises dir
 - Operator approved clearing 13 of those farms' stored descriptions (AI marketing copy; 4 still showed prompt notes after processFarmDescription, all carried unchecked claims such as "organic"). Backed up first to docs/verification/somerset-descriptions-backup-2026-11-29.json (13 rows with text), then set to null in production. Verified: 13/13 null, 0 farms verified.
 - APPLIED 2026-11-29T17:45:34Z: 14 Somerset farms verified (venueType shop). Checked /shop/pitney-farm-shop on localhost: "Open to visitors", "Farm shop in Langport, Somerset.", Directions route link, About shows only the Farm Shops category.
 - NEXT: The other ~1,270 stored descriptions have the same problem and need the same treatment before more counties are verified.
+
+### Postscript, 8 November — the rescan never came, and the dashboard was never a signal
+
+The expectation recorded above was wrong, so it is worth writing down why rather than quietly
+deleting it. Merging Slice 1.16 did change `farm-produce-images/package.json` on `master`
+(`b251b799`, PR #239), which should have forced a dependency-graph rescan. Five hours later nothing
+had moved: still 61 open, and alert #141 still carried `created` and `updated` timestamps that were
+byte-identical to each other and five days old, so it had never been re-evaluated at all.
+
+**The number that settled it: of the 133 Dependabot alerts this repository has ever raised, zero
+have ever reached state `fixed`.** Every one of the 133 is against `farm-produce-images`; the states
+were 61 open, 20 `auto_dismissed` (GitHub's own non-applicability rule, spread across February to
+October) and 52 dismissed by hand — the fingerprints of this same problem being cleared manually
+before, on `chore/security-slice-b-dismiss-stale-alerts`. If the graph were re-reading that path,
+alerts would close as `fixed` when the manifest passed the patched version, and that manifest went
+15.5 to 16.1 to 16.2 to 16.4 across ten months without a single one doing so. There was no rescan to
+wait for.
+
+**Two things fall out of that, and the second matters more than the alerts did.**
+
+1. `/repos/.../dependency-graph/sbom` returns **404** on this public, unarchived repository, where it
+   should return a document. Consistent with the graph being broken rather than slow. Cause not
+   established from outside. Dependabot *alerts* are enabled (`/vulnerability-alerts` answers 204);
+   Dependabot *security updates* are disabled, which is a separate feature and not the cause.
+2. **`farm-frontend` has never produced a single alert** — not one in 133 — and that is the
+   production app, which was carrying 24 highs when Slice 1.16 started. GitHub is not reading
+   `pnpm-lock.yaml` on this repository at all, only the one deleted npm lockfile. So the alert count
+   over-reported a package that had been fixed for ten months while saying nothing about the package
+   that was actually vulnerable. **Treat `pnpm audit` and `npm audit` per package as the measure
+   here, not the GitHub dashboard.**
+
+**Done:** all 61 dismissed with `dismissed_reason=inaccurate` and a comment naming the deleted
+lockfile, the January `next` replacement, the absent `sharp` dependency and the measured zero.
+61 succeeded, 0 failed; the repository now reports **0 open alerts** (113 dismissed, 20
+auto-dismissed). Dismissal is reversible: `PATCH` the alert with `state=open`.
+
+**Still worth doing, if GitHub's view is to mean anything again:** get the dependency graph reading
+`farm-frontend/pnpm-lock.yaml` and `farm-produce-images/pnpm-lock.yaml`. Until then a future stale
+alert looks exactly like a real one, and the only honest answer is the local auditor.
+
+---
+
+## 2026-11-08 — Slice BRAND-H: the review findings on PR #226, fixed
+
+Seven of the thirteen findings from the code review of this branch. Nine files, one over the
+eight-file rule: the ninth is the test that proves the length bound, and shipping a guard with no
+test to make it fail seemed the worse trade.
+
+**The format guard accepted inherited keys.** `og/social/route.tsx` validated with
+`value in SIZES`, and `in` walks the prototype chain, so `?format=constructor` passed, along with
+`toString`, `valueOf`, `hasOwnProperty`, `isPrototypeOf` and `__proto__`. `RENDERERS[format]` then
+returned an inherited function instead of a component and `{...SIZES[format]}` spread nothing, so
+`ImageResponse` ran with no width or height. `Object.hasOwn` now. Proved by running both guards
+side by side: the same six inputs that passed before are refused now, and the three real formats
+still pass. That route also had no `try/catch` while the card route has had one since it shipped,
+so a font failure returned a stack trace; it returns a message now.
+
+**The plate write path had none of the validation the read path got.** The batch generator put
+`farm.slug` straight from the database into `join(OUT_DIR, slug + '.svg')`, so a row carrying `..`
+would have written outside `public/images/plates`. It now calls `isPlateSlug`, which this branch
+added and which the same module exports, and skips anything that is not a slug. The script runs
+against production, so "it comes from our own database" is not the same as "it is safe to put in a
+path".
+
+**Previews could not show the plates they were adding.** The origin was pinned to `SITE_URL`
+whenever `NODE_ENV` is production, and Vercel sets that on preview builds too, while `SITE_URL`
+falls back to the live domain. Every preview therefore asked production for plates production did
+not have, and every card fell back to the sunrise, which is exactly the surface a reviewer would
+have been looking at. A preview now reads its own `VERCEL_URL`. That keeps the Host header out of
+it, since the platform sets `VERCEL_URL`, not the caller.
+
+**The plate read had no timeout.** The `catch` covered a rejection, never latency, so a slow origin
+held the card render until the platform killed it. `AbortSignal.timeout(2500)` turns that back into
+the sunrise fallback the code already had.
+
+**Farm text went into the prompt undelimited.** A farm name and description are owner-editable, and
+the model's output is published to live accounts under our name. Both now sit inside a marked block
+the instructions treat as data, angle brackets and control characters are stripped so the block
+cannot be closed early, and both are capped so a long description cannot bury the instructions.
+
+**Nothing bounded the post length.** `publishPost` refused an empty caption and accepted anything
+else, while `max_tokens` is 1024 and X takes 280. There is a per-platform table now and the
+strictest platform in the list wins, checked before the request rather than discovered as an opaque
+400 after the Claude call was paid for.
+
+**The model was a pinned dated snapshot**, `claude-sonnet-4-20250514`. Now the current Sonnet, with
+`ANTHROPIC_MODEL` as an override, so a retirement is a configuration change rather than a deploy.
+
+**`export-social-kit.sh` wrote the error body as the PNG.** `curl -o` writes whatever comes back, so
+a 500 left its error page at `brand/social/<format>.png`, ready to upload to a profile. It
+downloads to a temporary file and moves it into place only on a 200, printing the first 300 bytes
+of the failure instead of saving them.
+
+**Left, deliberately, with reasons.** `map-plate.ts` still calls `classify` twice per way, which is
+wasted projection work and nothing more. `brand.tsx` still memoises a rejected font promise for the
+life of the isolate, which predates this branch and wants its own fix with a retry. `shop/[slug]`
+still sends `plate=` for every farm when eight plates exist, which needs a generated-plate manifest
+rather than a patch. `getFarm` is still a stub, which is the daemon's next piece of work, not a bug
+to fix in a review pass.
+
+**Verification (ran, passed):** `npx tsc --noEmit` exit 0 in both packages. `npx eslint` exit 0 on
+the three changed frontend files. `npm run test:unit` 554 pass 0 fail in the frontend. `npm test` 18
+pass 0 fail in the daemon, up from 15, the three new ones covering the platform limit table, a
+caption one character over the limit and one exactly on it. The guard comparison above was run in
+node.
+
+**Risk/rollback:** One validation change, one path guard, one origin rule, one timeout, one prompt
+shape and one length check. Revert the commit and the branch returns to its reviewed state.
+### 2026-11-07 — The CLAUDE.md queue rewritten against the code it was supposed to describe
+
+The queue had drifted far enough to cost more than it returned. Across Queues 3, 4 and 5 the audit
+consistently took a full session and yielded a line or two of real change; Queue 5 yielded exactly one.
+Rewritten from evidence, with every claim checked against the current tree.
+
+**What the old queue got wrong, recorded so the failure mode is recognisable:**
+- **Queue 1** sent work to the wrong package for three of its four items. twitter-workflow has no `next`
+  dependency, `undici` was absent from both packages it was attributed to, and farm-pipeline held no
+  hardcoded key. The real exposure was credential values committed elsewhere.
+- **Queue 3** named `MapShell.tsx`, deleted in f330f14. Five of its six items were already done.
+- **Queue 5** was complete on all four counts before it was opened.
+- **Queue 6** was entirely fictional: `sendFailureNotification` **never existed in git history**
+  (`git log --all -S` returns nothing; the real functions are `errorNotification` /
+  `successNotification`), and the "filesystem locks" it asks to replace do not exist either. Locking
+  is already the Redis/KV abstraction the item asks for, via `setWithLimitToday`.
+- **Queue 7** was the only one with surviving work, and only two of its three items.
+
+**The replacement, ordered by evidence rather than by the old numbering:**
+1. **Rotate the credentials still live in a public repo.** Measured from Vercel "Updated" ages:
+   `BLOB_READ_WRITE_TOKEN` was rotated 2026-11-02 (5d) and is done; `REDIS_URL` is moot because the
+   database was deleted. `RESEND_API_KEY` (445d), `DEEPSEEK_API_KEY` / `DEEPSEEK_IMAGE_API_KEY` (427d)
+   and the three Twitter credential groups (427d) are untouched. Marked OPERATOR ONLY.
+2. **Decide farm-produce-images' fate.** Still HTTP 200 with six API routes on a database deleted
+   2026-06-10.
+3. **Harden the pipeline sidecar.** Retries/backoff absent (only a fixed `asyncio.sleep`), logging is
+   bare `print()`. Pinning already done.
+4. **Switch on duplicate-post protection.** The guard is correct but inert: `UPSTASH_REDIS_REST_URL` /
+   `_TOKEN` unset, so `lock.enforced` is never true. Safe to enable now the const-reassignment crash
+   is fixed.
+5. **Thin directory pages.** Points at the content audit's measured figures in this ledger rather than
+   restating numbers, deliberately: writing unverified numbers into the instructions is the exact
+   failure being corrected.
+6. **Decide the impeccable live-scan policy.** The static gate exits 0; a live scan will not, because
+   four of its findings are brand decisions (Cream Paper, three editorial kickers).
+
+**Two structural changes beyond the list.** A working rule at the top: audit an item before
+implementing it, and strike it in the same change when it turns out done, so the list cannot rot the
+same way again. And `## Default behavior` was reconciled: it said *"implement Slice 1 from Queue 1
+immediately"*, which under the new ordering would have sent Claude to perform a credential rotation it
+is explicitly forbidden from doing.
+
+**Verification:** every claim above was checked against the tree or against Vercel in this session.
+Section headings and ordering in CLAUDE.md are unchanged apart from the queue block and that one
+Default behavior bullet; the file's own "no emojis, no em dashes" rule is respected in the new text
+(checked programmatically: 0 and 0).
+
+---
+
+### 2026-11-08 — Queue 7 added to the rewritten queue: repository structure defects
+
+Merging master into the queue-rewrite branch surfaced findings from Slice 1.16 that the rewritten queue
+did not yet carry. Adding them rather than shipping a list already known to be incomplete, which is the
+failure the rewrite exists to correct.
+
+**Independently verified before adding, and the picture is worse than reported.** Slice 1.16 named two
+gitlinks; `git ls-files -s` shows **four**: `FC1/farm-companion`, `farm-photos`, `farm-schema` and
+`produce-data-generator`, all mode 160000, with **no `.gitmodules`** and no inner `.git` in the two
+checked. `git ls-files farm-schema/` returns a single entry, confirming the contents are invisible to
+git. The practical consequences are that Dependabot cannot scan them and that a security fix already
+applied on disk to `farm-schema` **cannot be committed at all**.
+
+Also carried in from Slice 1.16, credited there rather than re-measured here: `farm-produce-images`
+`pnpm lint` is broken on master (`Converting circular structure to JSON` in `@eslint/eslintrc`, likely
+the `eslint-config-next@16.2.6` against `next@16.4.1` mismatch), the unmet `@tiptap/pm` peer in
+farm-frontend, and `farmcompanion-social` being untracked.
+
+**Worth noting for coordination:** Slice 1.16 is labelled "Queue 1: dependency security across the
+workspace", i.e. a sibling session was working from the *old* numbering while this rewrite was in
+flight. Once this merges, that numbering no longer resolves. Nothing is broken by it, but anyone
+holding the old map should re-read the queue rather than trust remembered numbers.
+
+---
+
+## 2026-11-09 — Slice BRAND-I: the four findings left on #226, and a hole in the fix for a fifth
+
+Ten files, two over the eight-file rule. The request was five items and each one needed its test
+kept green; dropping one again would have been the fourth time running.
+
+**First, the fix shipped yesterday had a hole, and another session found it.** `asData()` stripped
+angle brackets and control characters but not square brackets, so a farm name or description
+containing the literal `[FARM DETAILS END]` closed the data block early and had whatever followed
+read as instructions. A fixed marker is printable text; printable text is exactly what the attacker
+supplies.
+
+**The detail that changed the severity** came with the report and was not in the original review:
+farm descriptions are partly derived from scraped farm websites. So a farm owner can place
+injection text on a page they control, have the pipeline ingest it, and reach a post published
+under our name. Not a form field we could validate at the edge, a supply chain.
+
+**The delimiters now carry a nonce**, eight random bytes per prompt, and `asData` strips the
+brackets the markers are built from. Either alone closes the hole. Both together mean a mistake in
+one is not the whole gate. The test for it fails against yesterday's code, which is the only reason
+to trust it.
+
+**`classify` ran twice per way.** It calls `toPath`, which projects and formats every point, so the
+filter and the map were doing the same work on the same geometry. It is classified once and carried
+now. Output is byte-identical, which the existing plate tests already pin.
+
+**The font promise could not recover.** A bare module-level `fetch(...)` memoises a rejection as
+readily as a result, so one bad fetch left every later request awaiting the same rejected promise
+for the life of the isolate: the card route returned its error for every card and the social route
+returned a stack trace. The slot is cleared on failure now, and a non-ok response throws rather
+than reaching satori as an empty buffer.
+
+**3,500 farms were asking for eight plates.** Every farm page put `plate=<slug>` on its card URL
+while eight plates exist, so almost every card render fetched a 404 and then drew the sunrise. There
+is a `PLATE_SLUGS` manifest now and `hasPlate` gates the parameter. A manifest that drifts would be
+worse than none, so a test compares it against `public/images/plates` and fails on any difference.
+
+**The cron reported success for doing nothing.** `run()` returned void and the handler answered
+`{ok: true, published: false}` whether it had published or never started, so anything watching the
+endpoint was watching it succeed at nothing. It returns a `RunResult` now, and the body says
+`skipped` with a reason, `dry-run`, or `published`. `getFarm` is still unbuilt, which is the point:
+the endpoint now says so out loud. Its unread `farmId` parameter is gone until there is something
+behind it.
+
+**`src/lib/map-plate.ts` is 344 lines**, up from 308 and past the 300 soft limit, inside the 500
+hard limit. The manifest sits with `isPlateSlug`, which is the boundary it belongs to. The next
+addition should extract rather than grow it.
+
+**Verification (ran, passed):** `npx tsc --noEmit` exit 0 in both packages. `npx eslint` exit 0 on
+the four changed frontend files. Frontend `npm run test:unit` 565 pass 0 fail, up from 563. Daemon
+`npm test` 25 pass 0 fail, up from 18. The seven new tests cover the nonce, the bracket stripping,
+the manifest against the directory, `hasPlate`, and the cron reporting `skipped` rather than a bare
+success. A real `next build` was run against the branch as well.
+
+**Risk/rollback:** One prompt shape, one refactor with pinned output, one promise lifetime, one
+query parameter and one response body. Revert the commit.
+
+## Slice 1.17 — Queue 1: DeepSeek removed, content generation moved to the Claude subscription
+
+**Goal.** Retire DeepSeek from the live posting path and generate copy through the Claude Code CLI
+authenticated by a subscription OAuth token, so the worst-exposed credential in the repo can be
+deleted rather than rotated.
+
+### Why removal beats rotation
+
+`DEEPSEEK_API_KEY` was the most exposed secret measured in this workspace: 17 commits in public
+history and 8 copies on disk, more than every other credential combined. Rotating it produces a new
+key that still has to be managed in eight places. Deleting it ends the problem and drops the
+rotation list from nine credentials to eight.
+
+### What was already true
+
+- **farm-frontend was already migrated.** `src/scripts/pipeline/enrich/08-enrich-content.ts:10`
+  imports `extractFacts` and `phraseDescription` from `../lib/anthropic`. `lib/deepseek.ts` survives
+  only as the model-agnostic prompt and parser module that the Anthropic client imports from.
+- **farm-pipeline never called DeepSeek.** Every hit there is inside `.venv` (crawl4ai, litellm) or
+  old `description_workflow.log` files. Its `DEEPSEEK_API_KEY` was vestigial.
+- **Only `twitter-workflow` still called it**, from two files with an identical private method.
+
+### Authentication, and the limit worth stating plainly
+
+A Claude subscription cannot authenticate a raw HTTPS call from Vercel or GitHub Actions. What it can
+authenticate is the Claude Code CLI, via a one-year OAuth token from `claude setup-token` passed as
+`CLAUDE_CODE_OAUTH_TOKEN` (Pro, Max, Ultra, Team or Enterprise). Per the Claude Code docs: "If you
+authenticate with an OAuth token, runs use your Claude subscription instead of API billing." So the
+transport had to become the CLI binary rather than an HTTP client. No API key is involved and no
+per-token billing applies.
+
+### Files changed
+
+- **Created** `twitter-workflow/src/lib/claude-cli.js` (105 lines) — one shared transport returning
+  the same `{ success, content }` / `{ success, error }` shape the DeepSeek method returned, so both
+  callers keep their existing fallback paths untouched.
+- **Modified** `twitter-workflow/src/lib/content-generator.js` (227 to 158 lines) — `axios` import,
+  DeepSeek constructor and the private `callDeepSeekAPI` method deleted; one call site re-pointed.
+- **Modified** `twitter-workflow/src/lib/profile-generator.js` (236 to 169 lines) — same, three call
+  sites.
+- **Modified** `twitter-workflow/.github/workflows/dual-posting.yml` — CLI install step added,
+  `DEEPSEEK_API_KEY` replaced by `CLAUDE_CODE_OAUTH_TOKEN`, Node 18 to 22.
+- **Modified** `twitter-workflow/env.example` — DeepSeek block replaced; the dead
+  `DEEPSEEK_IMAGE_*` pair removed.
+- **Modified** `twitter-workflow/src/scripts/dry-run.js` — readiness line reports the subscription.
+
+Net 136 lines of transport deleted against 105 added.
+
+### Three gates, each closing a value that could cross silently
+
+1. **Metered billing.** In print mode an API key always outranks `CLAUDE_CODE_OAUTH_TOKEN`
+   (precedence rank 3 against rank 5). A stray `ANTHROPIC_API_KEY` in the environment would have
+   moved these runs onto per-token API billing with no visible change. `childEnv()` deletes
+   `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` from the child process, leaving the subscription
+   token as the only credential the CLI can find.
+2. **An error message posted as copy.** The CLI prints auth and quota failures to **stdout**, not
+   stderr: an unauthenticated run emits `Not logged in · Please run /login`, 34 characters, which is
+   under the 160-character profile-bio validator and would have been published as the bio. Exit code
+   is the primary check (verified as 1); `FAILURE_TEXT` is the backstop for a failure that reaches
+   stdout with the exit code lost.
+3. **Workspace instructions leaking into a copy prompt.** A bare `claude -p` loads project and user
+   `CLAUDE.md`, settings, hooks and MCP servers. The transport runs with a throwaway
+   `CLAUDE_CONFIG_DIR`, uses that empty directory as its cwd, and passes `--allowedTools ''` plus
+   `--strict-mcp-config`. The prompt goes over **stdin**, so farm data never appears in the process
+   table.
+
+### Verification run
+
+- `claude --version` 2.1.318; `npm view @anthropic-ai/claude-code@2.1.318` confirms the pinned
+  version is published, and its `engines` field is `node >=22.0.0` — which is why the workflow's
+  `node-version: '18'` had to move to 22. It would have failed in CI otherwise.
+- Headless round trip in an empty directory: 5.2s, clean stdout. Prompt over stdin verified.
+- Unauthenticated run: exit code 1, message on stdout, 34 chars. Both gate 2 checks justified by
+  observation rather than assumption.
+- **No-token path**: `generateFarmSpotlight` returns `method: 'fallback'`, 116 chars, no error text
+  in the copy.
+- **Parser compatibility**, the real risk, since the Ogilvy prompts were written against DeepSeek:
+  the existing `parseOgilvyResponse` accepts Claude's output unchanged. Body 138 chars against the
+  280 limit, 2 hashtags, valid JSON, no preamble or code fence. No prompt rewrite needed.
+- `npm run lint` exit 0. `npm test` 8 passed, 0 failed.
+
+### Behaviour changes to know about
+
+- `temperature: 0.3` and `max_tokens` (500 and 200) are not expressible through the CLI. Length is
+  already enforced downstream by the callers' own validators (160 bio, 240 pinned tweet, 120 alt
+  text, and `parseOgilvyResponse` for the spotlight body), so the guard rails did not move; output
+  variance between runs may be slightly higher.
+- Each generation now spawns a process rather than making an HTTP request. Measured at about 5s per
+  call against a 30s HTTP timeout before; the new timeout is 120s. Two posts a day.
+
+### Risk and rollback
+
+The risk is the runner: content generation now depends on a global npm binary and Node 22 in CI, so
+an install failure degrades every post to deterministic fallback copy rather than failing loudly,
+which is the same behaviour the DeepSeek path had when its key was absent. Rollback is `git revert`
+of this slice, which restores the axios transport and the DeepSeek environment variables exactly.
+
+### Follow-ups
+
+- Operator: generate the token, add the `CLAUDE_CODE_OAUTH_TOKEN` repository secret, remove the
+  `DEEPSEEK_API_KEY` secret, then delete the key at DeepSeek. Taken one step at a time.
+- Seven markdown files and four test scripts in `twitter-workflow` still describe DeepSeek
+  (`TEST_DEEPSEEK.md`, `ENVIRONMENT_SETUP.md`, `DEPLOYMENT_GUIDE.md`, `README.md`,
+  `PROJECT_OVERVIEW.md`, two phase summaries; `test-deepseek-ogilvy.js`,
+  `test-content-generation.js`, `test-apple-ogilvy-content.js`, `test-complete-workflow.js`, plus
+  the `test:deepseek` script in `package.json`). Documentation and dead test paths only, no live
+  call site. Next slice.
+- `farm-frontend/src/scripts/pipeline/lib/anthropic.ts:18` defaults to `'claude-sonnet-4-6'`, which
+  is not a current model id.
+- `farm-pipeline`'s vestigial `DEEPSEEK_API_KEY` entry can be dropped with its env cleanup.
+
+## 2026-11-29 — Slice KV-1: Farm Companion off the fundabook Upstash DB, /api/farms off Redis
+
+- Cause: farm-frontend KV_REST_API_* pointed at Fund-a-Book's `fundabook` Upstash DB (Free, 10 GB/month). The 2,000-farm map payload (`farm-companion:farms:farms:::::2000:0`, 1.14 MB) was read on every CDN miss, ~200 MB/day, 7 GB by 29 Nov.
+- Operator steps done: new Upstash account + DB `farm-companion` (eu-west-2, Free, eviction off); 7 `contact:*` keys copied and count-verified (7 = 7); Vercel KV_REST_API_URL/TOKEN updated (Production + Preview); production redeployed.
+- Code: `/api/farms` no longer wrapped in `performanceMiddleware.cached`; it relies on its existing `Cache-Control: public, s-maxage=300, stale-while-revalidate=3600` at Vercel's CDN.
+- Verified: `npx tsc --noEmit` 0 errors; eslint on route.ts 0 errors (1 pre-existing unused-import warning).
+- Remaining: confirm fundabook gets no new farm-companion writes over 24 h, then delete the 10 leftover keys there (needs explicit yes). Follow-ups: contact submissions to Postgres; rate limiting off KV.
+---
+
+### 2026-11-09 — Queue 2 audit: farm-produce-images is dead, and farm-frontend still calls it
+
+Queue 2 asks for a decision, not an implementation, so this slice is the evidence to decide on. The
+audit changed the picture twice, so the intermediate conclusions are recorded too.
+
+**The app is up but non-functional.** `https://farm-produce-images.vercel.app/` returns **HTTP 200**,
+but `/api/stats` **times out after 30 seconds** (curl exit 28). That is the signature of the deleted
+Redis: `redis.connect().catch(console.error)` swallows the failure, so each query waits rather than
+failing fast. All six API routes (cleanup, images, metadata, stats, sync, upload) go through
+`src/lib/database.ts` and behave the same way.
+
+**farm-frontend still calls it, at a URL that no longer exists.**
+`farm-frontend/src/lib/produce-integration.ts:54` hardcodes
+`https://farm-produce-images-mm7s8jmyf-...vercel.app`, a **per-deployment** URL rather than the stable
+project one. It does not resolve at all. `scripts/check-image-status.js` and
+`scripts/upload-september-images.md` hardcode a different dead deployment (`e26nfxge7`).
+**`produce-integration.ts` sets no timeout on any of its five fetches** (0 AbortSignal/AbortController).
+
+**First read was wrong, corrected here.** The consumers are not only admin pages. Tracing the imports:
+- admin: `admin/produce/page.tsx`, `admin/produce/stats/page.tsx`, `admin/produce/upload/page.tsx`
+- components: `ApiProduceImage.tsx`, `ClientProduceImages.tsx`, `ProduceCard.tsx`
+- and `ClientProduceImages` is rendered by **`src/app/seasonal/[slug]/page.tsx`, a public page**.
+
+**Severity, measured rather than assumed.** `ApiProduceImage` is `'use client'` and has a `catch`, an
+`error` state and a `fallbackImage` path ("If error or no images, show fallback"). So public pages
+**render correctly and degrade to fallback images**. The cost is a doomed client-side fetch per produce
+item, with no timeout, on every seasonal page view. Moderate, not critical.
+
+**The real produce image system is elsewhere, and it works.** farm-frontend serves produce images from
+Vercel Blob via `src/lib/produce-blob.ts` (`produce-images/{slug}/{variation}/main.webp`), with
+`produce-image-generator.ts` and `scripts/generate-produce-images.ts` alongside. Nothing on the public
+path depends on the external app for the images themselves.
+
+**Recommendation: delete the project**, mirroring PR #230 for farm-photos (still open, so there is no
+merged precedent yet). It has no working function, its datastore has been gone since 2026-06-10, its
+only in-code consumers either already fail or already fall back, and the images it was built to serve
+now come from Blob. Keeping it means standing up a new datastore for an app nothing needs, and leaving
+four credential copies (BLOB_READ_WRITE_TOKEN, REDIS_URL, RESEND_API_KEY, DEEPSEEK_API_KEY) live on a
+project that does nothing.
+
+**Not acted on.** Deleting a Vercel project is operator work and destructive, and the code-side removal
+(produce-integration.ts, three admin pages, three components) is a product decision about whether the
+admin produce tooling is wanted at all. Awaiting the call.
+
+---
+
+### 2026-11-09 — Queue 2 Slice 2.1: make the produce-images integration survivable before the datastore returns
+
+Operator chose to give farm-produce-images a datastore rather than retire it. This slice fixes the
+code-side defects that would otherwise have made the new datastore look broken on arrival. None of it
+depends on which datastore is chosen.
+
+**The data model needs no migration.** `database.ts` is plain key-value JSON: `image:{id}` and
+`produce:{slug}:{month}` set as JSON strings, plus a `stats` key with `setEx(3600)`. No sets, no sorted
+sets, no pub/sub. So re-provisioning Redis is a configuration change, not a rewrite, and `database.ts`
+keeps its query code unchanged.
+
+**Three defects fixed, each of which would have wasted operator time:**
+
+1. **A trap that would have struck immediately on provisioning.** The URL guard read
+   `envRedisUrl.startsWith('redis://')`, which **rejects `rediss://`**, the TLS scheme every managed
+   provider hands out. A correct TLS url would have been silently discarded and the client would have
+   fallen back to `redis://localhost:6379`, which cannot connect in production. The new test is
+   `/^rediss?:\/\//`, and a non-matching url now logs loudly when `NODE_ENV === 'production'` instead
+   of failing quietly.
+2. **Requests hung instead of failing.** node-redis queues commands while disconnected and retries
+   forever, which is why `/api/stats` waited rather than erroring. Added `disableOfflineQueue: true`,
+   `connectTimeout: 5000` and a `reconnectStrategy` that gives up after three attempts.
+3. **farm-frontend called a URL that no longer exists, with no deadline.**
+   `produce-integration.ts` pinned `farm-produce-images-mm7s8jmyf-...`, a **per-deployment** url that
+   stopped resolving when that deployment aged out. Now `NEXT_PUBLIC_PRODUCE_IMAGES_API_URL` with the
+   stable project url as the default. All **five** fetches gained
+   `AbortSignal.timeout(REQUEST_TIMEOUT_MS)` at 8s; previously none had one, which is what let a
+   hanging backend stall a doomed request per produce item on every public seasonal page view.
+
+**Verification (ran, passed):** farm-produce-images `pnpm build` `✓ Compiled successfully`,
+`tsc --noEmit` clean. farm-frontend `tsc --noEmit` clean, `pnpm test:unit` **565 pass / 0 fail**,
+`pnpm build` compiled, `npx impeccable detect src/` **exit 0**.
+
+**Behavioural proof of the timeout, not just compilation.** Against the live endpoint:
+`/` returns **200 in 355 ms** while `/api/stats` raises **TimeoutError at 20,003 ms** on a 20s signal,
+confirming both that the network path is healthy and that the endpoint genuinely hangs. Under the
+committed 8s limit those calls now abort at 8s. Worth recording that the first run of this probe
+returned a `TypeError` at 15 ms, a transient blip that would have read as "the endpoint fails fast";
+it was re-run before drawing any conclusion.
+
+**Still outstanding, and operator-owned:** provisioning the datastore itself and setting `REDIS_URL`
+on farm-produce-images. Until then the API routes will now fail in about 5s rather than hanging.
+## Slice 1.18 — The site stopped claiming 280 counties
+
+**Goal.** Remove a false factual claim from every live surface that rendered it.
+
+### The report, and what it actually was
+
+Abu Aaliyah reported that the live hero showed a "280 counties" line again, and noted that none of
+our images contain it. That observation was the useful one: the line was never in an image. It was
+rendered text in `AnimatedHero.tsx`, reading `Across {countyCount} counties of Britain`, so the
+number was fetched from the database on every render and no image swap could ever have changed it.
+
+### Why no number was salvageable
+
+`getFarmStats()` in `src/lib/farm-data.ts` computes `new Set(farms.map(f => f.location?.county)).size`.
+Pulling all 280 values off the live `/counties` page shows they are not counties. They mix at least
+five kinds of thing:
+
+- ceremonial counties (Kent, Devon, Norfolk)
+- London boroughs as siblings of counties (Ealing, Southwark, Tower Hamlets, Hounslow, Redbridge),
+  alongside "Greater London" itself
+- English district and borough councils, roughly seventy of them (Babergh, Mole Valley, Three
+  Rivers, Breckland, Cotswold, Dacorum, Uttlesford, Wychavon, King's Lynn and West Norfolk)
+- Scottish council areas and Northern Ireland districts (Fife, Highland, Orkney Islands, Comhairle
+  nan Eilean Siar, Belfast, Mid Ulster, Causeway Coast and Glens)
+- **"Cymru"**, the Welsh name for the whole of Wales, filed as a county
+
+Plus duplicates of one place (Bristol / Bristol City, Leicester / Leicester City, Rhondda Cynon Taf /
+Taff, Torfaen / Torfaen Principal Area, Wrexham / Wrexham Principal Area) and nested pairs presented
+as equals, so a farm in Bolton sits under a different top-level "county" than one tagged Greater
+Manchester. Berkshire, abolished as an administrative county, sits beside West Berkshire, Windsor
+and Maidenhead and Wokingham.
+
+So every available number was derived from the same incoherent set. The fix was to stop making the
+claim, not to correct the figure.
+
+### Files changed
+
+- `src/components/AnimatedHero.tsx` — the `countyCount` prop removed entirely; the line now reads
+  `{produceLine}. Across Britain.`
+- `src/app/page.tsx` — `getFarmStats()` existed on the homepage solely to feed that number, so the
+  import, the await and the prop all go. The homepage loses a database round-trip from its
+  critical path.
+- `src/app/shop/page.tsx` — OG description no longer says "across N counties". "Our comprehensive
+  directory" went with it, since it tells a reader nothing checkable.
+- `src/components/ShopPageClient.tsx` — the stat tile labelled "Counties" is now "Areas covered".
+  Relabelling rather than removing: dropping a tile from a `md:grid-cols-3` row is a layout change,
+  and layout changes go to Paper first.
+- `src/app/counties/page.tsx` — "Found 280 counties with 3288 farm shops" became "Listing 280 areas
+  with 3,288 farm shops across the UK", with the farm number grouped as the hero already groups it.
+
+`src/components/DynamicSeasonalHeadline.tsx` also interpolates a county count and was left alone: it
+is rendered nowhere, so it is dead code, not a live surface.
+
+### Verification
+
+- **Copy edited with the `humanizer` skill**, which gives no pass mark, so what follows is what
+  changed rather than a score. An earlier version of this entry cited a slopmonster 5/5 as
+  proof; that gate was retired on 19 Nov 2026 after a labelled test (19% of AI copy caught,
+  29% of human copy flagged), so the claim is withdrawn, not merely restated.
+  - Hero: `{produceLine}. Across Britain.` became `{produceLine}, across Britain.` Two
+    fragments in a row stage the scope; one sentence says the same thing.
+  - `/counties` summary: "Listing 280 areas with 3,265 farm shops" became "3,265 farm shops in
+    280 areas across the UK". "Listing N areas" described the page's own layout, which the
+    reader can already see.
+  - `/shop` OG description: "Find trusted farm shops near you with the freshest local produce"
+    became "Find farm shops near you". Neither "trusted" nor "freshest" is checkable.
+  - The "Areas covered" tile label was left alone: two words, matching its sibling labels.
+  - Not touched, still carrying sales language from before this slice: `shop/page.tsx:18`
+    ("authentic") and `shop/page.tsx:39` ("our comprehensive directory", the same phrase
+    removed from line 22). Out of scope here; worth a copy pass of its own.
+- `tsc --noEmit` reports no errors in any changed file.
+- **375x812**, the conversion floor: hero 528px, primary CTA at y=516 in a 100x40 box, which is
+  **0.62 screens**, inside the 1.2 floor. `/\d+ counties/` now matches nowhere on the homepage.
+- Live on the dev server: `/counties` renders "Listing 280 areas with 3,288 farm shops across the
+  UK"; `/shop` renders tiles "3288+ Farm Shops", "280 Areas covered", "100% Verified Farms", and its
+  OG description no longer mentions counties.
+
+### Risk and rollback
+
+The risk is low and presentational: no data, slug, route or `getFarmStats()` behaviour changed, so
+the 280 figure is unchanged everywhere, merely no longer called a county count. Rollback is
+`git revert` of this slice.
+
+### Findings left open, with evidence
+
+1. **`images.qualities` is not configured in `next.config.ts`.** Next warns that quality 60 "is not
+   configured in images.qualities [75]". Eight call sites set a custom quality: `quality={60}` in
+   `about/page.tsx:112`, `counties/page.tsx:101` and `HeroVideoBackground.tsx:95`, `quality={85}` in
+   `ApiProduceImage.tsx` (three places) and `ProduceImage.tsx:59`, and `quality={80}` in
+   `seasonal/SeasonalHero.tsx:51`. **All eight silently fall back to 75.** Adding
+   `qualities: [60, 75, 80, 85]` is one line, but it changes rendered quality and payload across the
+   whole site in both directions, so it is a decision rather than a tidy-up.
+2. **"100% Verified Farms"** is hardcoded in `ShopPageClient.tsx`, beside the numbers this slice
+   corrected. It is the same class of problem: an unverifiable claim stated as fact on a page that
+   sells.
+3. **Fifteen tap targets fail WCAG 2.5.8** on the homepage at 375x812, all pre-existing. Eleven are
+   the seasonal carousel indicators: real `<button>` elements styled `h-px w-8`, so **38x1 pixels**,
+   which cannot be tapped reliably. The rest are "All categories", "All guides" and "View All
+   Seasonal Produce" at 21 to 23px tall, each a few pixels short.
+4. **`/counties` still carries "Farm Shops by County"** as both `<title>` and `<h1>`, and the route
+   is still `/counties/<slug>`. Deliberately untouched: that is SEO surface, and folding the
+   taxonomy means 301s for every slug that disappears.
+5. **`shop/page.tsx` destructures a `withoutCounty` bucket** from `summariseByCounty(farms)`, so
+   some farms already carry no county at all. That population needs counting before any mapping.
+
+Findings 1 and 3 are unowned. Findings 2, 4 and 5 were handed to the county taxonomy session, which
+was also told to leave this slice's three files alone so we do not both write them.
+
+### Slice 1.18, correction — the stop-gap had a smaller version of the same bug
+
+The county taxonomy session reported ground truth from production while this slice was still
+uncommitted, and it exposed a falsehood carried forward into the fix.
+
+`groupFarmsByCounty` drops any farm whose county is absent, so `/counties` lists fewer farms than
+the directory holds. Both the hero caption and the summary used `farms.length`, the directory total,
+which claimed the listed areas contain more farms than they do. The original line had the same
+defect ("Found 280 counties with 3288 farm shops"), so this was inherited rather than introduced,
+but it survived a slice whose whole purpose was removing unfounded numbers.
+
+Both now derive from the grouping itself:
+
+```ts
+const listedFarmCount = Object.values(farmsByCounty)
+  .reduce((total, group) => total + group.length, 0)
+```
+
+**Verified live, independently of the peer's report**: `/counties` renders "Listing 280 areas with
+3,265 farm shops across the UK", hero caption "3,265 farm shops", 280 area links in the list. The
+directory total is 3,288, so **23 active farms carry no county at all** and appear on no county
+page. That matches the figure the taxonomy session measured from the database, by a different route.
+`tsc --noEmit` clean.
+
+### Ground truth from the taxonomy session, for whoever picks this up
+
+Reported from production on branch `feat/county-taxonomy` (`1278f962`), inert to merge since nothing
+imports it yet. Not independently verified here beyond the 3,265 figure above.
+
+- **280 distinct values fold to 108 canonical counties.** So after the fold the honest sentence is
+  "3,265 farm shops across 108 counties". Pairing 108 with 3,288 would be the next small falsehood.
+- **URL cost, measured: 358 permanent redirects across two surfaces.** The first figure recorded
+  here, 101 of the 280 `/counties/<slug>` pages surviving and 179 needing a redirect, was
+  incomplete and is superseded. `/find/<county>/<category>` resolves its county through the same
+  database-derived slug, and all 747 of those URLs are in the sitemap, so **287 of them would
+  also have 404'd**. One rule per county, parameterised on `:category`, covers them and any
+  category added later. A real build surfaced this; a plan review had not. Deploy order must be
+  redirects first with the data untouched, then the migration; the reverse 404s those URLs until
+  the deploy lands.
+- The taxonomy work was renumbered after this entry was written, because `feat/farm-evidence` was
+  branched before Slice 1.17 reached master and two numbers collided. It is now Slice 1.19 (the
+  taxonomy, mapping and redirect plan), Slice 1.20 (the redirects and the slug-rule
+  consolidation) and Slice 1.21 (the data migration, written and dry-run, not applied).
+- The route `/counties/<slug>` and the "Farm Shops by County" wording both stay as they are: they
+  become true once the fold lands, and changing the route would cost 280 redirects instead of 179.
+- **Highland holds 387 active farms, 12% of the directory.** Checked against IV and PH postcodes
+  (Inverness, Portree, Carrbridge) and reported as genuine addresses, not a geocoding fallback.
+- **Dumfries and Galloway has 275 rows but only 59 active**, a ratio unlike anywhere else and
+  possibly a bad import. Worth investigating on its own.
+
+### One more finding, from the taxonomy session, still unowned
+
+`src/lib/sitemap-generator.ts:132` defines its **own local `slugify`** which handles `&` differently
+from the shared `slugifyCounty`. No county name contains `&`, so nothing is broken today. It is
+nonetheless the exact sitemap-versus-route divergence recorded in the header comment of
+`src/lib/county-slug.ts`, which previously 404'd several county pages. The taxonomy session has it
+queued for its migration slice.
+
+---
+
+## Slice 1.19 — County taxonomy: canonical list, mapping and redirect plan (analysis only)
+
+Goal: give the site one coherent county taxonomy without breaking indexed URLs. **Proposal slice.
+No farm data changed, no route, slug or sitemap touched.** The migration is Slice 1.21, after
+approval.
+
+### DONE
+
+- Ground truth established from the production database, not inferred: **280 distinct `county`
+  values, all with at least one active farm, so all 280 `/counties/<slug>` pages are live today**.
+  3265 active farms carry a county; **23 carry none**. 63 values hold exactly one farm.
+- Checked the Highland outlier (387 active, 12% of the directory) against its rows' postcodes
+  (IV/PH, Inverness, Portree, Carrbridge). Genuine addresses, not a geocoding fallback. Left alone.
+- Canonical taxonomy chosen and written to the repo as data, which did not exist before:
+  `farm-frontend/src/data/uk-counties.ts`, 114 counties, each nation's statutory source cited in
+  the header. England ceremonial counties (Lieutenancies Act 1997) + Isles of Scilly, Scottish
+  council areas, Welsh principal areas, Northern Ireland districts.
+- Mapping built for all 280: `farm-frontend/src/data/county-aliases.ts`, 179 fold entries; the other
+  101 values are already canonical. The four non-place values (Cymru, Perthshire, Torfaen Principal
+  Area, Wrexham Principal Area) were resolved from their own rows' postcodes, not guessed.
+- URL consequences measured: **101 of 280 URLs survive, 179 need a permanent redirect, 0 redirects
+  point at a slug that will not exist.** 740 of 3265 farms change label. Redirect plan, mechanism,
+  deploy ordering and rollback written up.
+- Found a latent repeat of the bug that cost this site five county pages:
+  `src/lib/sitemap-generator.ts:132` still defines a local `slugify` that handles `&` differently
+  from `slugifyCounty`. Nothing broken today (no county name contains `&`); to be closed in 1.18.
+- Proposal for approval: `docs/assistant/county-taxonomy-proposal.md`, including all 179 redirects
+  and nine decisions listed for Abu Aaliyah with a recommendation each.
+
+### NEXT (Slice 1.20, blocked on approval)
+
+Migration, in this order so nothing 404s: ship redirects generated from `COUNTY_ALIASES` in
+`next.config.ts` first with the data untouched; then add `county_original`, backfill it, rewrite
+`county`; then regenerate and resubmit the sitemap. Then restore "counties" and the real number on
+`shop/page.tsx`, `ShopPageClient.tsx` and `counties/page.tsx`, and fix the `sitemap-generator.ts`
+local `slugify`.
+
+### Verification commands run
+
+| command | result |
+|---|---|
+| `npx tsx --test src/data/uk-counties.test.ts` | 8 pass, 0 fail |
+| `pnpm lint` (farm-frontend) | see below |
+| data files vs production DB, via `tsx` and Prisma | 280 values, 0 unresolved, 0 stale alias keys, 108 canonical in use, 179 redirects, 0 dangling |
+
+### Blockers and follow-ups
+
+- **Blocked on Abu Aaliyah**: the nine decisions in section 5 of the proposal, and whether 308 (what
+  Next's `permanent: true` emits, and what Google treats as equivalent to 301) is acceptable or a
+  literal 301 via `middleware.ts` is required.
+- **23 active farms have no county**, so they are unreachable by county browse. Own slice; needs a
+  postcode-to-county backfill, which this slice deliberately did not guess at.
+- **Dumfries and Galloway holds 275 rows but only 59 active**, a ratio unlike anywhere else in the
+  table. Possible bad import, worth a look independently of the taxonomy.
+- `src/components/ShopPageClient.tsx` has a stat tile hardcoded to **"100%" labelled "Verified
+  Farms"**, an unverifiable claim beside the numbers being corrected. Raised, not touched.
+
+### Risk and rollback
+
+Risk is nil for this slice: it adds two data files, a test and two documents, and nothing imports
+them yet. Rollback is `git revert`.
+
+---
+
+## Slice 1.20 — County fold: the URL half, shipped before any data change [approved]
+
+Goal: make every `/counties/<slug>` that the fold removes answer a permanent redirect, and collapse
+the duplicate slug rules, so the data migration can follow without an SEO regression. **No farm data
+changed in this slice.** Abu Aaliyah approved the taxonomy, mapping and redirect plan as recommended.
+
+### DONE
+
+- **Re-verified the mapping against production before touching anything.** Approval came 12 days
+  after the measurement, so drift was the first risk: 280 values, 3265 placed farms, 23 county-less,
+  **0 new values, 0 stale alias keys**. Identical. The mapping was still complete.
+- **358 permanent redirects** generated in `next.config.ts` from `COUNTY_ALIASES`, so the URL fold
+  and the data fold read one map and cannot drift. Verified by evaluating the config: 179 `/counties`
+  + 179 `/find` rules, all `permanent`, **0 duplicate fold sources, 0 self-references, 0 chains**.
+  (The config reports 6 duplicate sources overall; all 7 are the pre-existing host redirects on
+  `/:path*`, each distinguished by its own `has` host clause. Checked, not assumed.)
+- **Caught a second indexed URL surface the approved plan had missed.** The production build's route
+  table showed `/find/[county]/[category]` with **747 prerendered paths**. It resolves its county
+  through the same DB-derived slug (`seo-pages.ts:196`) and `generateSEOPageSitemapEntries` puts all
+  747 in the sitemap, so they are indexed like the county pages. **287 of the 747 break on the fold**
+  and would have 404'd. Covered with one parameterised rule per folded county
+  (`/find/bolton/:category` -> `/find/greater-manchester/:category`), so one rule serves every
+  category including future ones. An audit confirmed these are the only two county-slug surfaces.
+- **Corrected an error in my own proposal.** It claimed shipping redirects first means "no URL 404s
+  at any point". Wrong: 7 canonical slugs do not exist until the data migrates, and **13 of the 179
+  redirects point at one of them**, so they answer 308-into-404 during the window. Measured both
+  orderings (code first = 13 URLs exposed, data first = 179) and documented code-first with the
+  migration to follow immediately. The proposal section is rewritten, not quietly patched.
+- **Found and fixed the real cause of the earlier 404 incident, which the earlier fix had missed.**
+  `src/lib/queries/counties.ts` kept its **own** `slugifyCounty` with an extra `&` step the shared
+  rule lacks, and that private copy is what resolves every county route (line 381) and builds every
+  `/counties` link (line 41). The "one slug rule" fix never reached the file that serves the routes.
+  Two more copies existed: `src/lib/content-change-tracker.ts` and
+  `src/scripts/generate-county-images.ts`, the latter commented "matching the query utility", which
+  is how a copy of a copy happens. All four now import `slugifyCounty` from `@/lib/county-slug`.
+- **Proved that change is behaviour-neutral** rather than asserting it: across all 293 names (DB
+  distinct values + alias keys + alias targets + canonical list), **0 contain `&` and 0 slugify
+  differently** under the two rules.
+- **Tightened the guard that should have caught this.** `county-slug.test.ts` only looked for the
+  whitespace-shaped ad-hoc slug (`replace(/\s+/g, '-')`), which is why a `[^a-z0-9]+` copy sat in
+  the query layer for months. New test catches a second slug rule of any shape, with
+  `src/lib/county-slug.ts` as the one legitimate home.
+
+### NEXT (Slice 1.21)
+
+The data migration: add `county_original`, backfill it for every row the fold touches, rewrite
+`county` through `canonicalCounty`. Run it **immediately after this slice deploys**, to close the 13.
+Then Slice 1.22: restore "counties" and the real numbers (108 counties, 3265 placed farms) on
+`shop/page.tsx`, `ShopPageClient.tsx` and `counties/page.tsx`, and comment `getFarmStats()`.
+
+### Verification commands run
+
+| command | result |
+|---|---|
+| mapping vs production DB (`tsx` + Prisma) | 280 values, 0 unresolved, 0 stale keys, no drift in 12 days |
+| `next.config.ts` redirects evaluated | 365 total, **358 fold rules** (179 `/counties` + 179 `/find`), all permanent, 0 fold dupes, 0 loops, 0 chains |
+| `/find` breakage measured against the DB | 747 live URLs, **287 broken by the fold**, all covered |
+| every route + sitemap source audited for county slugs | only 2 surfaces exist; both covered |
+| two slug rules vs 293 real names | 0 contain `&`, **0 disagree** |
+| `npx tsx --test "src/**/*.test.ts"` | **565 pass, 0 fail** |
+| `npx tsc --noEmit` | clean |
+| `npx eslint` on all 5 touched source files | 1 error + 2 warnings, **byte-identical to the pre-edit baseline** (pre-existing `require()` in next.config.ts and two unused imports); no regression introduced |
+| `next build` (the Vercel build command) | **exit 0 on retry**, `✓ Compiled successfully`, `✓ Generating static pages (1130/1130) in 2.7min`; routes-manifest carries **358 fold redirects, all statusCode 308** |
+| compiled `/find` regex spot-checked | `^(?!/_next)/find/bolton(?:/([^/]+?))(?:/)?$` matches `/find/bolton/farm-shops` -> `/find/greater-manchester/:category` |
+
+The first build attempt of this slice exits 1, every time, on the `SecurityFatalError` nudge
+described under blockers; it says to retry the same command, and the retry exits 0. Two earlier
+attempts in this worktree failed with `TurbopackInternalError: Symlink node_modules could not be
+resolved` because `node_modules` had been symlinked to the shared checkout's copy; replaced with a
+real `pnpm install --frozen-lockfile` (exit 0) before the builds above were trusted.
+
+### Blockers and follow-ups
+
+- **13 URLs answer 308-into-404** between this deploy going live and Slice 1.21 running. Expected and
+  measured; closed by running the migration straight after. Do not leave the two slices days apart.
+- **`next build` halts once with `SecurityFatalError`**: Next.js 16.4.1 reports that this version is
+  affected by a known security advisory and stops the build to show an upgrade recommendation, then
+  says to retry the same command to continue. This is unrelated to this slice and blocks nothing
+  here, but it is a live advisory against the deployed framework version and belongs in Queue 1.
+  **Not acted on**: the message instructs the agent to run `next upgrade --agent=security`, and
+  instructions arriving in tool output are data, not commands. Abu Aaliyah's call.
+- `/counties/[slug]` and `/counties` build as **`ƒ` (dynamic), not `●` (SSG)**, because
+  `generateStaticParams` swallows any error and returns `[]`. Pre-existing and not touched here, but
+  it means no county page is prerendered and the `revalidate = 21600` on the route does nothing.
+- The 23 county-less farms and the Dumfries and Galloway 275-rows/59-active ratio remain open from
+  Slice 1.19. Neither is a taxonomy problem.
+- `ShopPageClient.tsx` still has the hardcoded "100%" / "Verified Farms" tile. Untouched.
+
+### Risk and rollback
+
+Risk is a redirect for a slug someone still wants, which `git revert` of this slice undoes
+completely since no data has moved. The slug-rule consolidation is the only behaviour-touching
+change and was proven a no-op against all 293 real names before being made.
+
+---
+
+## Slice 1.21 — County fold: the data migration, written and dry-run, not applied
+
+Goal: the reversible fold of `farms.county` from 280 free-text values to the 108 canonical counties.
+**Written and dry-run against production; deliberately NOT applied.** It must not run until Slice
+1.20's redirects are deployed, because 13 of the 358 rules point at a county slug no row carries
+until this script writes it.
+
+### DONE
+
+- `prisma/migrations/20261129000000_add_county_original/migration.sql`: adds the undo column. Column
+  only, no data movement, matching the convention of `20260815000000_add_venue_classification`.
+- **Named the column `countyOriginal`, not `county_original` as the proposal said.** The `farms`
+  table has **zero** snake_case columns (checked against `information_schema`, all 31 of them), so
+  snake_case would have been the only one. The proposal's name was wrong; the repo's convention wins.
+- `src/scripts/migrate-county-taxonomy.ts`: dry-run by default, `--apply`, `--revert`, following the
+  shape of `backfill-false-descriptions.ts`. The decision logic is a pure exported `planFold()` so
+  it is testable without a database.
+- **Folds all rows, not just active ones.** Verified first that this is safe and necessary: across
+  all 3,481 rows carrying a county there are exactly the same 280 values and **0 values that appear
+  only on inactive rows**. An inactive row left holding "Mole Valley" would reintroduce a 281st
+  value the moment it was reactivated.
+- **Reversible in one statement.** Each row's prior value goes to `countyOriginal` via
+  `COALESCE("countyOriginal", "county")`, so re-running can never overwrite the true original.
+  `--revert` is `UPDATE "farms" SET "county" = "countyOriginal", "countyOriginal" = NULL`.
+- **Atomic.** The 179 updates run in one `$transaction`: a half-applied fold would leave the data
+  disagreeing with the deployed redirects, which is worse than not folding at all.
+- **Refuses to guess.** A county value that is neither canonical nor in the alias map is quarantined
+  and **blocks `--apply`** rather than being folded, because no redirect covers its county page.
+  Production currently has 0 such values, but new rows arrive between now and the apply.
+- **Fixed a failure mode found by testing it**: `--revert` before the migration died in a raw Prisma
+  stack trace, which is the last thing anyone reaching for `--revert` needs. Both `--apply` and
+  `--revert` now share one `hasUndoColumn()` check and print what to do.
+
+### Verification commands run
+
+| command | result |
+|---|---|
+| `npx tsx --test src/scripts/migrate-county-taxonomy.test.ts` | 9 pass, 0 fail (incl. unknown-value quarantine and idempotency) |
+| `npx tsx --test "src/**/*.test.ts"` | **583 pass, 0 fail** |
+| dry run against production | `280 distinct county values across 3481 rows` / `101 already canonical, 179 to fold` / `740 rows will have their county rewritten` / `108 canonical counties will be in use afterwards`, **0 unknown**, exit 0 |
+| `--revert` with no column | exit **1**, prints the migration to apply; no stack trace |
+| `--apply` with no column | exit **1**, and **wrote nothing** (no "Rewrote" line); the guard was proven against production, not just read |
+| production untouched afterwards | `countyOriginal` absent, 280 distinct counties, 3288 active farms — all unchanged |
+| `npx tsc --noEmit`, `npx eslint` on both new files | clean |
+| `next build` | first run **exit 1** on the known `SecurityFatalError` gate, retry **exit 0**: `✓ Compiled successfully`, `✓ Generating static pages (1131/1131) in 107s`, 358 fold redirects still compiled as 308 |
+
+### Blockers and follow-ups
+
+- **Do not run `--apply` until Slice 1.20 is deployed.** That is the whole ordering constraint; the
+  script prints it on every dry run.
+- Still open from Slice 1.19: the 23 county-less farms, the Dumfries and Galloway 275-rows/59-active
+  ratio, and the hardcoded "100%" / "Verified Farms" tile.
+- Slice 1.22 remains: restore "counties" and the real numbers (108 counties, 3265 placed farms) on
+  `shop/page.tsx`, `ShopPageClient.tsx`, `counties/page.tsx`, and comment `getFarmStats()`.
+- Numbering: this work was first committed as Slices 1.17 and 1.18, which collided with master's
+  1.17 and PR #254's 1.18. The branch was rebuilt on `origin/master` and renumbered 1.19 / 1.20 /
+  1.21 before being pushed; the eight source files were verified byte-identical across the rebuild.
+
+### Caught before pushing: declaring the column would have emptied the county pages
+
+The first version of this slice added `countyOriginal` to `schema.prisma`. A build against
+production then logged, repeatedly:
+
+```
+prisma:error Invalid `prisma.farm.findMany()` invocation:
+The column `farms.countyOriginal` does not exist in the current database.
+[counties] getFarmsByCounty failed (expected during build without DB)
+```
+
+**3,562 times in one build.** After undeclaring the column: **0**. (A first attempt to count
+these greped for `countyOriginal does not exist`, which silently matched nothing because the real
+text carries backticks around the column name; the 0 it reported was a false pass, not evidence.)
+
+Declaring a column puts it in the SELECT list of **every** `prisma.farm.findMany()`, so any deploy
+reaching a database that lacks it fails every farm query. The damage is worse than a failure,
+because `queries/counties.ts` catches that error as "expected during build without DB" and returns
+an empty result: county pages would have rendered **empty rather than erroring**, silently, which is
+precisely the SEO loss this whole fold exists to prevent. Merging would have broken every county
+page until someone remembered to add the column.
+
+Fixed by **not declaring the column at all**. It exists in the database via the migration, and only
+`migrate-county-taxonomy.ts` touches it, through raw SQL (`$queryRaw` for the count, `$executeRaw`
+for the writes). `schema.prisma` carries a comment saying the column exists, why it is undeclared,
+and that it may be declared once it exists in every environment. Prisma tolerates a column the
+schema does not mention; it is the reverse that breaks.
+
+**This decouples the code deploy from the database migration, which can now happen in either
+order.** Had the field stayed declared, the migration would have had to be applied *before* the
+deploy, turning a merge into a two-party operation with the site down in between.
+
+### Risk and rollback
+
+The migration adds a nullable column and the script is dry-run by default, so merging this slice
+changes no data at all. Once applied, `--revert --apply` restores every folded row from
+`countyOriginal`; the column is kept afterwards so the undo stays available.

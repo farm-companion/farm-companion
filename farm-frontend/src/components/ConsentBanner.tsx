@@ -24,6 +24,9 @@ export default function ConsentBanner() {
   useEffect(() => {
     if (!mounted || consent === null) return
     localStorage.setItem('fc_consent', consent)
+    // AnalyticsLoader and the CSP in middleware.ts read this cookie, not localStorage.
+    const value = encodeURIComponent(JSON.stringify({ analytics: consent === 'granted', ads: false }))
+    document.cookie = `fc_consent=${value}; path=/; max-age=15552000; SameSite=Lax; Secure`
     window.dispatchEvent(new CustomEvent('fc:consent', { detail: consent }))
   }, [consent, mounted])
 

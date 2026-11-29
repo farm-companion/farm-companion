@@ -1,4 +1,10 @@
 import type { NextConfig } from "next"
+// The county fold: 280 free-text county values became 108 canonical counties,
+// so 179 /counties/<slug> pages that were live and indexable stop existing.
+// These redirects and the data migration read the SAME map, so the URL fold and
+// the data fold cannot drift apart.
+import { COUNTY_ALIASES } from "./src/data/county-aliases"
+import { slugifyCounty } from "./src/lib/county-slug"
 
 const isProd = process.env.NODE_ENV === "production"
 
@@ -6,6 +12,31 @@ const isProd = process.env.NODE_ENV === "production"
 const withBundleAnalyzer = require('@next/bundle-analyzer')({
   enabled: process.env.ANALYZE === 'true',
 })
+
+// Two public surfaces carry a county slug, and BOTH move when the fold lands:
+//   /counties/<county>              the county page       (179 URLs removed)
+//   /find/<county>/<category>       the SEO landing pages (287 of 747 removed)
+// Both are listed in the sitemap, so both are indexed. The /find rules are
+// parameterised on :category so one rule per county covers every category,
+// including categories added later.
+// Note: Next emits 308 for `permanent: true`, not 301. Google documents the two
+// as equivalent permanent redirects and consolidates signals identically.
+const countyFoldRedirects = Object.entries(COUNTY_ALIASES)
+  .map(([from, to]) => ({ from: slugifyCounty(from), to: slugifyCounty(to) }))
+  // A duplicate spelling can slugify to its canonical form; that URL does not move.
+  .filter(({ from, to }) => from !== to)
+  .flatMap(({ from, to }) => [
+    {
+      source: `/counties/${from}`,
+      destination: `/counties/${to}`,
+      permanent: true,
+    },
+    {
+      source: `/find/${from}/:category`,
+      destination: `/find/${to}/:category`,
+      permanent: true,
+    },
+  ])
 
 const headersCommon = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -81,6 +112,8 @@ const nextConfig: NextConfig = {
         destination: 'https://www.farmcompanion.co.uk/:path*',
         permanent: true,
       },
+      // County fold. Host redirects stay first so they keep winning.
+      ...countyFoldRedirects,
     ]
   },
   // Environment variables
@@ -93,7 +126,6 @@ const nextConfig: NextConfig = {
   },
   // Performance optimizations
   experimental: {
-    inlineCss: true,
     optimizePackageImports: [
       'lucide-react',
       'framer-motion',

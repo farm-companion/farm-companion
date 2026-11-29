@@ -7,7 +7,6 @@ import { HeroVideoBackground } from './HeroVideoBackground'
 import { getCurrentMonth, getMonthName, getProduceInSeason } from '@/lib/seasonal-utils'
 
 interface AnimatedHeroProps {
-  countyCount: number
   videoSrc?: string
   videoPoster?: string
 }
@@ -18,7 +17,7 @@ interface AnimatedHeroProps {
  * copy never floats on the illustration's busiest section. One search field,
  * no second CTA, no floating month pill.
  */
-export function AnimatedHero({ countyCount, videoSrc, videoPoster }: AnimatedHeroProps) {
+export function AnimatedHero({ videoSrc, videoPoster }: AnimatedHeroProps) {
   const router = useRouter()
   const [query, setQuery] = useState('')
 
@@ -72,7 +71,7 @@ export function AnimatedHero({ countyCount, videoSrc, videoPoster }: AnimatedHer
           </h2>
 
           <p className="text-body md:text-lg text-ink-muted leading-relaxed mb-6" suppressHydrationWarning>
-            {produceLine}. Across {countyCount} counties of Britain.
+            {produceLine}, across Britain.
           </p>
 
           <form onSubmit={handleSearch} className="relative">
