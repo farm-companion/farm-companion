@@ -42,7 +42,7 @@ export const bestLists: BestList[] = [
   {
     slug: 'best-organic-farms-uk',
     title: 'The Best Organic Farms in the UK',
-    metaTitle: 'Top 20 Best Organic Farms in the UK (2026) | Farm Companion',
+    metaTitle: 'Best Organic Farms in the UK (2026)',
     metaDescription: 'Discover the best organic farms in the UK. From certified organic producers to biodynamic farms, find top-rated organic farms near you.',
     heading: 'The Best Organic Farms in the UK',
     intro: 'Discover the finest organic farms across the UK, from certified organic producers to pioneering biodynamic farms. These farms are committed to sustainable agriculture, animal welfare, and producing the highest quality organic food.',
@@ -1177,7 +1177,7 @@ The trip includes daily demonstrations, shows, animal racing, dedicated educatio
   {
     slug: 'top-ice-cream-farms-uk',
     title: 'Best Ice Cream Farms in the UK',
-    metaTitle: 'Top 15 Best Ice Cream Farms in the UK (2026) | Farm-Made Ice Cream',
+    metaTitle: 'Top 11 Ice Cream Farms in the UK (2026) | Farm-Made Ice Cream',
     metaDescription: 'Discover the UK\'s best ice cream farms making their own ice cream from fresh milk. Find award-winning flavours and farm experiences across Britain.',
     heading: 'Best Ice Cream Farms in the UK: A Comprehensive Guide',
     intro: 'From Cornwall\'s organic pastures to Yorkshire\'s rolling dales, these ice cream farms offer far more than a simple scoop. Many feature play areas, animal encounters, and farm tours, making them perfect for family days out. Here is our guide to the best ice cream farms worth visiting across Britain.',
