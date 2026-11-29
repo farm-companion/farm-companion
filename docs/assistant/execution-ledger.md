@@ -7431,6 +7431,33 @@ attempts in this worktree failed with `TurbopackInternalError: Symlink node_modu
 resolved` because `node_modules` had been symlinked to the shared checkout's copy; replaced with a
 real `pnpm install --frozen-lockfile` (exit 0) before the builds above were trusted.
 
+### Verified on a real deployment, not just in the manifest
+
+The Vercel preview for PR #258 deployed successfully, which also settles an open question: the
+Next.js 16.4.1 `SecurityFatalError` gate that aborts every local `next build` does **not** fire in
+Vercel's build. It is local/agent-context only.
+
+Probed against the preview with `curl -I` (no `-L`, so the redirect itself is the answer):
+
+```
+/counties/pendle                -> 308 /counties/lancashire
+/counties/cumberland            -> 308 /counties/cumbria
+/find/bolton/farm-shops         -> 308 /find/greater-manchester/farm-shops
+/find/west-berkshire/vineyards  -> 308 /find/berkshire/vineyards
+/counties/devon                 -> 200   (a survivor, unaffected)
+/counties/mole-valley           -> 200 via 1 hop to /counties/surrey
+```
+
+So both surfaces redirect, the `/find` rules carry `:category` through, survivors are untouched, and
+a folded URL reaches its canonical page in one hop with no chain.
+
+And the predicted window is exactly the predicted size, measured rather than assumed: **7 of 7** of
+the new canonical slugs return 404 on the preview (`bedfordshire`, `cheshire`, `city-of-edinburgh`,
+`cumbria`, `isle-of-anglesey`, `na-h-eileanan-siar`, `northamptonshire`), because no row carries them
+until the fold runs. Six sampled ordinary targets (`surrey`, `greater-manchester`, `lancashire`,
+`west-yorkshire`, `kent`, `somerset`) all return 200. This is the documented 13-rule exposure and it
+closes the moment Slice 1.21 is applied.
+
 ### Blockers and follow-ups
 
 - **13 URLs answer 308-into-404** between this deploy going live and Slice 1.21 running. Expected and
