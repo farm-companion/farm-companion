@@ -7749,3 +7749,59 @@ workflow visible to GitHub and manually dispatchable. Rollback is `git revert`.
 - Set the remaining secrets before uncommenting the cron. `CLAUDE_CODE_OAUTH_TOKEN` was generated
   on 29 Nov 2026. The `TWITTER_*` set must be rotated first, not copied from the old values.
 - Decide whether the five dormant `farm-frontend` workflows should move too, or be deleted.
+
+---
+
+## Slice 1.23 — The county fold is applied to production
+
+Goal: close the 13-URL window Slice 1.20 opened. The redirects went live when #258 merged, while the
+data was still unfolded, so 7 canonical slugs 404'd on the production site. **Applied.**
+
+### DONE
+
+- Snapshotted the pre-fold distribution first (280 counties, 3,481 rows) so "nothing was written"
+  could be proven rather than assumed.
+- `prisma migrate deploy` applied `20261129000000_add_county_original` and recorded it. The table had
+  `0_init` and the venue migration both `ok`, so `deploy` was the correct route over a raw `ALTER`.
+- **The first `--apply` FAILED, and the safety design is why nothing broke.** 179 sequential UPDATEs
+  inside `prisma.$transaction` exceeded Prisma's 5s interactive-transaction limit and died with
+  `P2028` ("Transaction not found ... refers to an old closed transaction"). Verified the rollback
+  rather than trusting it: 280 counties, **0** rows with `countyOriginal`, and the distribution
+  **byte-identical** to the snapshot. A partial fold would have left the data disagreeing with the
+  already-live redirects, which was the one state worse than not folding; the transaction prevented
+  exactly that.
+- **Fixed by making the write ONE statement**, not by raising the timeout. An
+  `UPDATE ... FROM (VALUES ...)` cannot time out partway and is atomic in Postgres with no
+  interactive transaction at all. Raising the timeout would have been the smaller change and the
+  worse one.
+- Re-applied: **`Rewrote 740 rows`, exit 0** — the number predicted in Slice 1.19 and unchanged
+  across three dry runs over 12 days.
+
+### Verification (all against production)
+
+| check | result |
+|---|---|
+| distinct counties | **108**, every one with active farms (was 280) |
+| non-canonical values left | **0** |
+| rows carrying `countyOriginal` | **740** — the undo, armed |
+| active farms with a county / without | 3,265 / 23 (unchanged by the fold) |
+| idempotency: re-run the dry run | `108 already canonical, 0 to fold` |
+| reversibility: `--revert` dry run | `740 rows carry a countyOriginal and would be restored` |
+| the 7 slugs that 404'd on the live site | **7 of 7 now return 200** |
+| folded URLs end to end, live | `/counties/cumberland`, `/counties/mole-valley`, `/counties/pendle`, `/find/bolton/farm-shops`, `/find/west-berkshire/vineyards` → **200 via 1 hop**, no chains |
+| survivors | `/counties/devon`, `/counties/kent`, `/counties/highland` → 200 |
+
+### Follow-ups
+
+- **Slice 1.24**: the display surfaces can now say "counties" truthfully with the real numbers —
+  **108 counties, 3,265 placed farms** (not 3,288; 23 carry no county). `getFarmStats().countyCount`
+  returns 108 unaided now that the column is canonical.
+- Still open: the 23 county-less farms, and the nine taxonomy judgement calls in
+  `docs/assistant/county-taxonomy-proposal.md`.
+- `countyOriginal` stays undeclared in `schema.prisma` on purpose (see Slice 1.21). Now that the
+  column exists in production it *could* be declared, but only once every environment has it.
+
+### Risk and rollback
+
+`pnpm tsx src/scripts/migrate-county-taxonomy.ts --revert --apply` restores all 740 rows from
+`countyOriginal`. The column is kept so the undo stays available.

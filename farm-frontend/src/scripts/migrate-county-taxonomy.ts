@@ -17,6 +17,7 @@
 //   pnpm tsx src/scripts/migrate-county-taxonomy.ts
 //   pnpm tsx src/scripts/migrate-county-taxonomy.ts --apply
 //   pnpm tsx src/scripts/migrate-county-taxonomy.ts --revert --apply
+import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { isCanonicalCounty } from '@/data/uk-counties'
 import { canonicalCounty } from '@/data/county-aliases'
@@ -178,21 +179,25 @@ async function main(): Promise<void> {
     return
   }
 
-  // One transaction: a partial fold would leave the data disagreeing with the
-  // redirects, which is the one state worse than not folding at all.
-  const written = await prisma.$transaction(async (tx) => {
-    let total = 0
-    for (const move of plan.moves) {
-      // COALESCE keeps the ORIGINAL value if this row was somehow folded
-      // before, so re-running can never overwrite the true prior value.
-      total += await tx.$executeRaw`
-        UPDATE "farms"
-        SET "countyOriginal" = COALESCE("countyOriginal", "county"),
-            "county" = ${move.to}
-        WHERE "county" = ${move.from}`
-    }
-    return total
-  })
+  // ONE statement, not 179. The first version of this ran an UPDATE per fold
+  // inside prisma.$transaction, and against the production database that took
+  // longer than Prisma's 5s interactive-transaction limit: it died with P2028
+  // ("Transaction not found ... refers to an old closed transaction") and
+  // rolled back, correctly but uselessly. Raising the timeout would have been
+  // the smaller change and the worse one; a single statement cannot time out
+  // partway and is atomic in Postgres without an interactive transaction at all.
+  //
+  // COALESCE keeps the ORIGINAL value when a row already carries one, so
+  // re-running can never overwrite the true prior value.
+  const pairs = Prisma.join(
+    plan.moves.map((m) => Prisma.sql`(${m.from}, ${m.to})`),
+  )
+  const written = await prisma.$executeRaw(Prisma.sql`
+    UPDATE "farms" AS f
+    SET "countyOriginal" = COALESCE(f."countyOriginal", f."county"),
+        "county" = m.to_county
+    FROM (VALUES ${pairs}) AS m(from_county, to_county)
+    WHERE f."county" = m.from_county::text`)
 
   console.log(`\nRewrote ${written} rows.`)
   console.log('Revert the whole fold with:')
