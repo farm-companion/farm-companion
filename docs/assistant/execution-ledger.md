@@ -7039,3 +7039,11 @@ of this slice, which restores the axios transport and the DeepSeek environment v
 - `farm-frontend/src/scripts/pipeline/lib/anthropic.ts:18` defaults to `'claude-sonnet-4-6'`, which
   is not a current model id.
 - `farm-pipeline`'s vestigial `DEEPSEEK_API_KEY` entry can be dropped with its env cleanup.
+
+## 2026-11-29 — Slice KV-1: Farm Companion off the fundabook Upstash DB, /api/farms off Redis
+
+- Cause: farm-frontend KV_REST_API_* pointed at Fund-a-Book's `fundabook` Upstash DB (Free, 10 GB/month). The 2,000-farm map payload (`farm-companion:farms:farms:::::2000:0`, 1.14 MB) was read on every CDN miss, ~200 MB/day, 7 GB by 29 Nov.
+- Operator steps done: new Upstash account + DB `farm-companion` (eu-west-2, Free, eviction off); 7 `contact:*` keys copied and count-verified (7 = 7); Vercel KV_REST_API_URL/TOKEN updated (Production + Preview); production redeployed.
+- Code: `/api/farms` no longer wrapped in `performanceMiddleware.cached`; it relies on its existing `Cache-Control: public, s-maxage=300, stale-while-revalidate=3600` at Vercel's CDN.
+- Verified: `npx tsc --noEmit` 0 errors; eslint on route.ts 0 errors (1 pre-existing unused-import warning).
+- Remaining: confirm fundabook gets no new farm-companion writes over 24 h, then delete the 10 leftover keys there (needs explicit yes). Follow-ups: contact submissions to Postgres; rate limiting off KV.
