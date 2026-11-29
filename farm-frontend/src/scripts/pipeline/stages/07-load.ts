@@ -145,6 +145,7 @@ export async function applyChangeSet(
       // curated one. Enrich changes are description-only, so this is binary -
       // skip the whole change when a non-empty owner/admin/user description
       // already exists. Read at apply time (covers the export->load race window).
+      let existingEnriched: { provenance: unknown } | null = null
       if (change.enriched) {
         const existing = await prisma.farm.findUnique({ where: { id: change.targetId }, select: { provenance: true, description: true } })
         const src = (existing?.provenance as Provenance | null)?.description?.source
@@ -153,10 +154,15 @@ export async function applyChangeSet(
           log('info', 'update skipped: curated description preserved (never-clobber)', { stage: '07', slug: change.slug })
           continue
         }
+        existingEnriched = existing
       }
       for (const diff of change.fields) report.byField[diff.field] = (report.byField[diff.field] ?? 0) + 1
       report.updated++
-      if (opts.apply) await prisma.farm.update({ where: { id: change.targetId }, data: buildData(change) })
+      const data = buildData(change)
+      // Enrich changes carry provenance only for the fields they write; merge so
+      // the other fields keep theirs (buildData alone would replace the whole map).
+      if (change.enriched) data.provenance = { ...((existingEnriched?.provenance as Provenance | null) ?? {}), ...change.provenanceNext }
+      if (opts.apply) await prisma.farm.update({ where: { id: change.targetId }, data })
       await linkCategories(prisma, change.targetId, change.categories, categoryIdBySlug, opts.apply, report)
       await attachImages(prisma, change.targetId, change.images, opts.apply, report)
     } catch (e) {

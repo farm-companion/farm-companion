@@ -18,6 +18,8 @@ export interface CorpusArtifact {
   slug: string
   status: 'ok' | 'empty' | 'no_website' | 'robots_blocked' | 'fetch_error'
   markdown: string
+  finalUrl?: string
+  fetchedAt?: string
 }
 
 export interface EnrichOutcome {
@@ -26,6 +28,8 @@ export interface EnrichOutcome {
   grounded: boolean // true = validated model prose; false = honest fallback
   reason: string    // 'validated' | 'no_corpus' | 'deepseek_error' | a ValidationFailCode
   categories?: string[] // slugs derived from extracted facts (corpus path only)
+  sourceUrl?: string // page the corpus came from; cited only when grounded
+  fetchedAt?: string
 }
 
 export interface EnrichOptions extends AnthropicOptions {
@@ -48,7 +52,14 @@ export function buildEnrichChange(target: EnrichTarget, outcome: EnrichOutcome):
     enriched: true,
     ...(outcome.categories && outcome.categories.length > 0 ? { categories: outcome.categories } : {}),
     fields: [{ field: 'description', from: null, to: outcome.description, reason }],
-    provenanceNext: { description: { source: 'derived', at: new Date().toISOString() } },
+    provenanceNext: {
+      description: {
+        source: 'derived',
+        at: new Date().toISOString(),
+        // Cite the page only for prose the validator grounded on it; a fallback was not drawn from it.
+        ...(outcome.grounded && outcome.sourceUrl ? { url: outcome.sourceUrl, fetchedAt: outcome.fetchedAt } : {}),
+      },
+    },
   }
 }
 
@@ -82,15 +93,16 @@ export async function enrichOne(target: EnrichTarget, corpus: string, opts: Enri
   }
 }
 
-/** Read a scrape corpus artifact for a slug; '' when missing, unreadable, or not ok. */
-function readCorpus(dir: string, slug: string): string {
+/** Read a scrape corpus artifact for a slug; empty markdown when missing, unreadable, or not ok. */
+function readCorpus(dir: string, slug: string): { markdown: string; finalUrl?: string; fetchedAt?: string } {
   const path = resolve(dir, `${slug}.json`)
-  if (!existsSync(path)) return ''
+  if (!existsSync(path)) return { markdown: '' }
   try {
     const art = JSON.parse(readFileSync(path, 'utf8')) as CorpusArtifact
-    return art.status === 'ok' ? (art.markdown ?? '') : ''
+    if (art.status !== 'ok') return { markdown: '' }
+    return { markdown: art.markdown ?? '', finalUrl: art.finalUrl, fetchedAt: art.fetchedAt }
   } catch {
-    return ''
+    return { markdown: '' }
   }
 }
 
@@ -111,7 +123,7 @@ export async function runEnrichContent(opts: EnrichOptions = {}): Promise<Change
   let fallback = 0
   for (const [i, target] of slice.entries()) {
     const corpus = readCorpus(dir, target.slug)
-    const outcome = await enrichOne(target, corpus, opts)
+    const outcome = { ...(await enrichOne(target, corpus.markdown, opts)), sourceUrl: corpus.finalUrl, fetchedAt: corpus.fetchedAt }
     if (outcome.grounded) grounded++
     else fallback++
     changeSet.push(buildEnrichChange(target, outcome))

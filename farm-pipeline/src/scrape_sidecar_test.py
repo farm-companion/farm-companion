@@ -9,7 +9,21 @@ from scrape_sidecar import (
     pick_internal_links,
     build_artifact,
     clean_markdown,
+    html_to_text,
+    extract_hrefs,
 )
+
+
+class TestScraplingHelpers(unittest.TestCase):
+    def test_html_to_text_drops_scripts_styles_and_nav(self):
+        html = "<html><head><style>.a{}</style><script>var cafe=1</script></head><body><nav>Cafe Menu</nav><p>We grow &amp; sell <b>eggs</b>.</p></body></html>"
+        text = html_to_text(html)
+        self.assertIn("We grow & sell eggs.", text)
+        self.assertNotIn("cafe", text.lower())  # script and nav text is not page content
+
+    def test_extract_hrefs_returns_link_targets(self):
+        html = '<a href="/about-us">About</a> <a class="x" href=\'https://x.co/shop\'>Shop</a>'
+        self.assertEqual(extract_hrefs(html), ["/about-us", "https://x.co/shop"])
 
 
 class TestPureHelpers(unittest.TestCase):

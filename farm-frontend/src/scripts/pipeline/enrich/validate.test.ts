@@ -114,6 +114,14 @@ test('buildFallback works with only a name (no location)', () => {
   assert.equal(validateDescription(fb, { corpusText: '', factSheet: fs }).ok, true)
 })
 
+// Fallback runs when nothing grounded a description, so it must not assert
+// public access ("is a farm shop") that no source confirmed.
+test('buildFallback never claims the place is a farm shop', () => {
+  for (const fs of [factSheet({ county: 'Devon', categories: ['farm-shops', 'dairy'] }), factSheet()]) {
+    assert.doesNotMatch(buildFallback(fs), /is a farm shop/i)
+  }
+})
+
 test('INVENTION_MARKERS is non-empty and all entries are RegExp', () => {
   assert.ok(INVENTION_MARKERS.length > 0)
   for (const m of INVENTION_MARKERS) assert.ok(m instanceof RegExp)

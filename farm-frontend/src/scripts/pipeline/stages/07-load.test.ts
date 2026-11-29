@@ -256,3 +256,11 @@ test('dry-run enriched update still reports the never-clobber skip and writes no
   assert.equal(report.skipped, 1)
   assert.equal(prisma.calls.filter((c) => c.op === 'update').length, 0)
 })
+
+test('enriched update merges into existing provenance instead of wiping other fields', async () => {
+  const prisma = mockPrisma([], { provenance: { phone: { source: 'google', at: 'p' }, description: { source: 'fsa', at: 'old' } }, description: null })
+  await applyChangeSet(enrichChange('A grounded line about the shop.'), prisma as never, { apply: true })
+  const data = (prisma.calls.find((c) => c.op === 'update')?.args as { data: { provenance: Record<string, { source: string; at: string }> } }).data
+  assert.equal(data.provenance.phone?.source, 'google') // untouched field keeps its source
+  assert.equal(data.provenance.description?.at, 'x')    // the enriched field is replaced
+})

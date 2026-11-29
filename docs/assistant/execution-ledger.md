@@ -6286,6 +6286,29 @@ every pin is in-major except the two minimatch 11 ones, which lint exercises dir
   `@tiptap/pm` peer, and the two gitlinks.
 
 
+## Slice 2.0 (2026-11-29): Farm content depth, baseline coverage
+- DONE: baseline coverage on active farms (psql, read-only). total 3288; description 3288 (avg 439 chars); website 1250; googlePlaceId 1296; openingHours 1296; phone 1264; venueType set 0; venueVerifiedAt 0.
+- Finding: 2009 descriptions are the one-line template "<name> is a farm shop in <place>." That is a visitability claim with no source (venueType is unknown on every row). 705 have generated-prose tells (nestled, haven, rolling countryside, cherish); 902 are over 200 chars.
+- Finding: 1808 farms have neither a website nor a Place ID, so primary-source research has nothing to start from.
+- BLOCKER (operator decision): what to do with the unsourced template and generated descriptions before enrichment starts.
+- Verify: psql -x -f cov.sql (query recorded in this slice's notes).
+
+## Slice 2.2 (2026-11-29): Cite the source page on enriched descriptions
+- DONE: FieldProvenance gains optional url + fetchedAt (types.ts). Stage 08 reads finalUrl/fetchedAt from the scrape artifact and stamps them on provenance.description ONLY for validator-grounded prose; fallback lines carry no URL. source stays 'derived' so 07-load's never-clobber guard is unchanged.
+- Verify: npx tsx --test src/scripts/pipeline/enrich/08-enrich-content.test.ts (13 pass, 2 new), validate.test.ts (19), export-targets.test.ts (4), stages/policy tests; tsc clean for pipeline files.
+- NEXT: Slice 2.3, fresh run on the 1250 farms with a website: export-targets, scrape_sidecar (robots respected), 08 enrich (DeepSeek spend), review changeset, then 07-load. Needs operator go-ahead for API spend and the DB write.
+
+## Slice 2.3 (2026-11-29): Rules-only fact extraction over Scrapling (no model)
+- Decision (operator): no DeepSeek or Anthropic key; no model in the loop. Exa search enabled for Agent Reach (~/.mcporter/mcporter.json, hosted, no key). LinkedIn left off (LinkedIn terms ban scraping; personal data).
+- DONE: scrape_sidecar.py gains ScraplingCrawler (default --engine=scrapling; crawl4ai kept behind --engine=crawl4ai), html_to_text, extract_hrefs; artifact stores home-page html. Robots, delay, caching unchanged.
+- DONE: enrich/extract-rules.ts (pure): quotes meta/og description (40-400 chars), offer tags from visible text with evidence sentence, phone/postcode from JSON-LD; every fact carries url + fetchedAt. Name gate: a page that never names the farm yields nothing.
+- DONE: enrich/extract-rules-run.ts writes _rule-facts.json for review. No DB writes.
+- Dry run (25 random scrapeable targets, scratch dir): 17 ok, 5 fetch_error (3 dead DNS, 1 bad TLS cert, 1 timeout), 1 empty, 2 robots_blocked. Of 17: summary 5, offers 13, phone 2, postcode 2, name gate blocked 1 (beeston-farm-shop domain now serves gambling spam).
+- Known weak spots: offer evidence is sometimes a bare nav heading ("Butchery"); my-apple-juice tagged cafe from "retailers & cafes stock" (stockist, not a cafe). Needs human review before load.
+- Finding: export-targets only selects farms needing a description: 2220 targets, 150 scrapeable. Farms with existing (incl. generated) descriptions are not in the set.
+- Verify: npx tsx --test src/scripts/pipeline/enrich/*.test.ts (all pass; extract-rules 8/8); farm-pipeline: .venv/bin/python -m unittest scrape_sidecar_test (7 OK); tsc clean for new files.
+- NEXT: Slice 2.4, review sample + map rule facts to a FarmChange for 07-load (offers -> facilities, summary as quoted source text), and flag dead/hijacked websites for removal.
+
 ## Slice 4.10 (2026-11-29): Design-system audit and semantic colour tokens, part 1
 - Audit (grep over farm-frontend/src .tsx): 2,120 raw palette classes, 269 hex literals, 151 arbitrary text sizes, 101 arbitrary spacing values, 10 radius variants; ui/Button used in 4 files vs 166 raw <button>. Orphans: components/BackToTopButton.tsx, components/CommandPalette.tsx (imported nowhere).
 - Decision (operator): shipped DESIGN.md palette is the source of truth, not the unshipped Paper direction (Archivo, teal, ochre).
@@ -6302,6 +6325,17 @@ every pin is in-major except the two minimatch 11 ones, which lint exercises dir
 - Verify: npx tsc --noEmit (0, no errors); npx eslint on the four index.ts files (0).
 - Lesson: pick token-mapping targets from rendered pages, not raw-class counts.
 - NEXT: Slice 4.12, list the components the public routes actually render (header, footer, farm card, farm detail, county), excluding seasonal/*, then map their neutrals and check light and dark in the browser.
+
+## Slice 2.4 (2026-11-29): All 1,250 website farms, fill-only changeset, website issue flags
+- Decision (operator): cover all 1,250 farms with a website, not only description-less ones.
+- DONE: export-targets --all-websites (status active, website not null); default selection unchanged for stage 08. Targets carry hasDescription.
+- DONE: enrich/rule-change.ts: buildRuleChange is fill-only (description, phone, postcode written only where empty), every field cites url + fetchedAt; name-check failures produce no change. websiteIssue flags dns / tls / name_mismatch (timeouts not flagged).
+- DONE: 07-load merges enriched provenance into the existing map. Pre-existing bug: buildData replaced Farm.provenance wholesale, so every stage-08 load wiped other fields' provenance.
+- DONE: extract-rules-run.ts writes _rule-changeset.json and _website-issues.json.
+- Offers are extracted but NOT loaded: Farm has no loadable field and the shop page does not show them. Showing them is a page design change (Paper first).
+- RUNNING: full scrape of 1,146 scrapeable targets (104 social-only) into farm-frontend/.enrichment/rules (gitignored).
+- Verify: all pipeline tests pass (enrich 54, stages 60, policy 24; rule-change 4/4 new, 07-load 20/20 incl. provenance merge).
+- NEXT: review the changeset sample, then 07-load --apply (operator go-ahead), then decide what to do with flagged websites.
 
 ## Slice 4.12 (2026-11-29): Semantic colour tokens on rendered components
 - Finding: rendered public components are mostly on tokens already; of the 2,120 raw palette classes, most sit in admin pages and unused files. Picked the 8 rendered files with the most raw neutrals.

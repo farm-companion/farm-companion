@@ -18,6 +18,8 @@ import asyncio
 import json
 import os
 import re
+import subprocess
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
@@ -25,7 +27,8 @@ from urllib.robotparser import RobotFileParser
 
 USER_AGENT = os.environ.get(
     "PIPELINE_USER_AGENT",
-    "FarmCompanion-Pipeline/1.0 (+https://www.farmcompanion.co.uk; contact info@eazyaccess.org)",
+    # No personal contact in code; set PIPELINE_USER_AGENT in .env to add one.
+    "FarmCompanion-Pipeline/1.0 (+https://www.farmcompanion.co.uk)",
 )
 
 # Internal pages worth pulling in for more grounded facts (about/produce/hours).
@@ -70,8 +73,9 @@ def clean_markdown(md: str) -> str:
     return text.strip()
 
 
-def build_artifact(slug, website, status, markdown, http_status, final_url, pages, error):
+def build_artifact(slug, website, status, markdown, http_status, final_url, pages, error, html=None):
     return {
+        "html": html,
         "schemaVersion": 1,
         "slug": slug,
         "website": website,
@@ -84,6 +88,67 @@ def build_artifact(slug, website, status, markdown, http_status, final_url, page
         "pagesCrawled": pages,
         "error": error,
     }
+
+
+_DROP_BLOCKS = re.compile(r"<(script|style|noscript|svg|nav|footer|header|template)\b.*?</\1\s*>", re.I | re.S)
+_ENTITIES = {"&amp;": "&", "&nbsp;": " ", "&quot;": '"', "&#39;": "'", "&rsquo;": "\u2019", "&lt;": "<", "&gt;": ">"}
+
+
+def html_to_text(html: str) -> str:
+    """Visible page text: chrome (nav/header/footer) and code removed, so keyword
+    rules downstream only ever see what the farm wrote as content."""
+    text = _DROP_BLOCKS.sub(" ", html or "")
+    text = re.sub(r"<!--.*?-->", " ", text, flags=re.S)
+    text = re.sub(r"<(br|/p|/div|/li|/h[1-6])\b[^>]*>", "\n", text, flags=re.I)
+    text = re.sub(r"<[^>]+>", "", text)
+    for k, v in _ENTITIES.items():
+        text = text.replace(k, v)
+    text = re.sub(r"[ \t]+", " ", text)
+    return clean_markdown("\n".join(ln.strip() for ln in text.splitlines()))
+
+
+def extract_hrefs(html: str):
+    return re.findall(r"""<a\b[^>]*?href=["']([^"']+)["']""", html or "", re.I)
+
+
+class _Page:
+    def __init__(self, url, html, error=None):
+        self.url, self.html, self.error_message = url, html, error
+        self.success = bool(html) and error is None
+        self.status_code = 200 if self.success else None
+        self.markdown = html_to_text(html) if html else ""
+        self.links = {"internal": [{"href": h} for h in extract_hrefs(html)]}
+
+
+class ScraplingCrawler:
+    """Same arun() shape scrape_one() expects from crawl4ai, backed by the
+    Scrapling CLI (uv tool). One plain HTTP GET per page; no JS engine."""
+    def __init__(self, bin_path="scrapling", timeout=30):
+        self.bin, self.timeout = bin_path, timeout
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
+    async def arun(self, url, config=None):
+        return await asyncio.to_thread(self._get, url)
+
+    def _get(self, url):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "page.html"
+            try:
+                proc = subprocess.run(
+                    [self.bin, "extract", "get", url, str(out), "--impersonate", "chrome", "--timeout", str(self.timeout)],
+                    capture_output=True, text=True, timeout=self.timeout + 15,
+                )
+            except subprocess.TimeoutExpired:
+                return _Page(url, "", "timeout")
+            if proc.returncode != 0 or not out.exists():
+                tail = (proc.stderr or "").strip().splitlines()[-1:] or ["fetch failed"]
+                return _Page(url, "", tail[0][:200])
+            return _Page(url, out.read_text(encoding="utf-8", errors="replace"))
 
 
 # --- crawl orchestration ---
@@ -157,7 +222,7 @@ async def scrape_one(crawler, run_config, target, out_dir: Path, max_age_days: f
 
         markdown = clean_markdown("\n\n".join(p for p in parts if p))
         status = "ok" if len(markdown) >= 200 else "empty"
-        _write(artifact_path, build_artifact(slug, website, status, markdown, getattr(home, "status_code", 200), getattr(home, "url", website), pages, None))
+        _write(artifact_path, build_artifact(slug, website, status, markdown, getattr(home, "status_code", 200), getattr(home, "url", website), pages, None, getattr(home, "html", None)))
         return status
     except Exception as e:  # noqa: BLE001 - record, never crash the batch
         _write(artifact_path, build_artifact(slug, website, "fetch_error", "", None, website, 0, str(e)))
@@ -165,7 +230,6 @@ async def scrape_one(crawler, run_config, target, out_dir: Path, max_age_days: f
 
 
 async def run(args):
-    from crawl4ai import AsyncWebCrawler, BrowserConfig, CrawlerRunConfig
 
     targets = json.loads(Path(args.input).read_text(encoding="utf-8"))
     scrapeable = [t for t in targets if t.get("scrape")]
@@ -175,9 +239,13 @@ async def run(args):
 
     print(f"sidecar: {len(scrapeable)} scrapeable targets (of {len(targets)}); out={out_dir}")
     counts = {}
-    browser_config = BrowserConfig(headless=True, user_agent=USER_AGENT)
-    run_config = CrawlerRunConfig(page_timeout=30000)
-    async with AsyncWebCrawler(config=browser_config) as crawler:
+    if args.engine == "crawl4ai":
+        from crawl4ai import AsyncWebCrawler, BrowserConfig, CrawlerRunConfig
+        crawler_cm = AsyncWebCrawler(config=BrowserConfig(headless=True, user_agent=USER_AGENT))
+        run_config = CrawlerRunConfig(page_timeout=30000)
+    else:
+        crawler_cm, run_config = ScraplingCrawler(), None
+    async with crawler_cm as crawler:
         for i, t in enumerate(scrapeable, 1):
             status = await scrape_one(crawler, run_config, t, out_dir, args.max_age_days)
             counts[status] = counts.get(status, 0) + 1
@@ -192,6 +260,7 @@ def main():
     default_enrich = here.parent.parent / "farm-frontend" / ".enrichment"
     p = argparse.ArgumentParser(description="Farm website scrape sidecar")
     p.add_argument("--limit", type=int, default=None)
+    p.add_argument("--engine", choices=["scrapling", "crawl4ai"], default="scrapling")
     p.add_argument("--max-age-days", type=float, default=14.0)
     p.add_argument("--min-delay", type=float, default=2.0)
     p.add_argument("--input", default=str(default_enrich / "_targets.json"))

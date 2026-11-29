@@ -44,3 +44,12 @@ test('loadTargets queries description-less farms and honours the limit', async (
   const where = JSON.stringify(calls[0].where)
   assert.ok(where.includes('description'))
 })
+
+test('allWebsites selects every active farm with a website, whatever its description', async () => {
+  const calls: any[] = []
+  const prisma = { farm: { findMany: async (args: any) => { calls.push(args); return [] } } }
+  await loadTargets(prisma as any, { allWebsites: true })
+  const where = JSON.stringify(calls[0].where)
+  assert.ok(!where.includes('description'), 'must not filter on description')
+  assert.deepEqual(calls[0].where, { status: 'active', website: { not: null } })
+})

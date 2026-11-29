@@ -178,7 +178,8 @@ export function buildFallback(fs: FactSheet): string {
   const products = fs.categories
     .map((s) => NOUN_TO_CATEGORY[s.replace(/s$/, '')] ? s : null)
     .filter((s): s is string => s !== null && s !== 'farm-shops')
-  let line = place ? `${fs.name} is a farm shop in ${place}` : `${fs.name} is a farm shop`
+  // No visitability claim: nothing grounded one (see backfill-false-descriptions.ts).
+  let line = place ? `${fs.name} is based in ${place}` : `${fs.name} is on the map`
   if (products.length > 0) line += `, selling ${products.join(', ')}`
   return line + '.'
 }

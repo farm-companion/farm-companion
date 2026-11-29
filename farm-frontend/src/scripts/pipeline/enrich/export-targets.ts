@@ -27,6 +27,7 @@ export interface EnrichTarget {
   name: string
   website: string | null
   scrape: boolean // has a usable (non-social) website
+  hasDescription?: boolean // row already holds a description (rules runs fill only when false)
   factSheet: FactSheet
 }
 
@@ -43,6 +44,7 @@ export function buildTargets(rows: FarmRow[]): EnrichTarget[] {
     name: r.name,
     website: r.website,
     scrape: isScrapable(r.website),
+    hasDescription: !!r.description?.trim(),
     factSheet: {
       name: r.name,
       city: r.city,
@@ -59,9 +61,17 @@ interface TargetPrisma {
   farm: { findMany: (args: unknown) => Promise<FarmRow[]> }
 }
 
-export async function loadTargets(prisma: TargetPrisma, opts: { limit?: number } = {}): Promise<EnrichTarget[]> {
+export interface TargetOptions {
+  limit?: number
+  /** Rules-fact run (Slice 2.4): every active farm with a website, described or not. */
+  allWebsites?: boolean
+}
+
+export async function loadTargets(prisma: TargetPrisma, opts: TargetOptions = {}): Promise<EnrichTarget[]> {
   const rows = await prisma.farm.findMany({
-    where: { OR: [{ description: null }, { description: '' }] },
+    where: opts.allWebsites
+      ? { status: 'active', website: { not: null } }
+      : { OR: [{ description: null }, { description: '' }] },
     select: {
       id: true, slug: true, name: true, website: true, phone: true,
       city: true, county: true, postcode: true, description: true,
@@ -72,7 +82,7 @@ export async function loadTargets(prisma: TargetPrisma, opts: { limit?: number }
   return buildTargets(rows)
 }
 
-export async function runExportTargets(opts: { limit?: number } = {}): Promise<EnrichTarget[]> {
+export async function runExportTargets(opts: TargetOptions = {}): Promise<EnrichTarget[]> {
   const { PrismaClient } = await import('@prisma/client')
   const prisma = new PrismaClient()
   try {
@@ -88,7 +98,7 @@ export async function runExportTargets(opts: { limit?: number } = {}): Promise<E
   }
 }
 
-// CLI: `tsx src/scripts/pipeline/enrich/export-targets.ts [--limit=N]`
+// CLI: `tsx src/scripts/pipeline/enrich/export-targets.ts [--limit=N] [--all-websites]`
 if (import.meta.url === `file://${process.argv[1]}`) {
   void (async () => {
     const { config } = await import('dotenv')
@@ -96,6 +106,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     config({ path: resolve(process.cwd(), '.env') })
     const limitArg = process.argv.find((a) => a.startsWith('--limit='))
     const limit = limitArg ? parseInt(limitArg.split('=')[1], 10) : undefined
-    await runExportTargets({ limit })
+    await runExportTargets({ limit, allWebsites: process.argv.includes('--all-websites') })
   })()
 }
