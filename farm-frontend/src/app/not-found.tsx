@@ -38,17 +38,17 @@ export default function NotFound() {
   ]
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white dark:from-slate-950 dark:to-slate-900">
+    <div className="min-h-screen bg-paper">
       <div className="container mx-auto px-4 py-16 md:py-24">
         {/* Hero */}
         <div className="text-center max-w-2xl mx-auto mb-16">
-          <p className="text-8xl md:text-9xl font-bold text-slate-200 dark:text-slate-800 select-none mb-6" aria-label="Error 404">
+          <p className="text-8xl md:text-9xl font-bold text-border-strong select-none mb-6" aria-label="Error 404">
             404
           </p>
-          <h1 className="text-3xl md:text-4xl font-bold text-slate-900 dark:text-white mb-4 tracking-tight">
+          <h1 className="text-3xl md:text-4xl font-bold text-ink mb-4 tracking-tight">
             Page not found
           </h1>
-          <p className="text-lg text-slate-600 dark:text-slate-400 mb-8">
+          <p className="text-lg text-ink-muted mb-8">
             The page you're looking for doesn't exist, but we can help you find
             fresh, local farm shops and seasonal produce across the UK.
           </p>
@@ -57,14 +57,14 @@ export default function NotFound() {
           <div className="flex flex-col sm:flex-row gap-3 justify-center mb-12">
             <Link
               href="/"
-              className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-xl bg-slate-900 dark:bg-slate-50 text-white dark:text-slate-900 text-sm font-semibold transition-all duration-200 hover:bg-slate-800 dark:hover:bg-white hover:shadow-md active:scale-[0.98]"
+              className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-xl bg-ink text-white text-sm font-semibold transition-all duration-200 hover:bg-ink hover:shadow-md active:scale-[0.98]"
             >
               <ArrowLeft className="h-4 w-4" />
               Return Home
             </Link>
             <Link
               href="/map"
-              className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-xl border-2 border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 text-sm font-semibold transition-all duration-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-slate-400 dark:hover:border-slate-500 active:scale-[0.98]"
+              className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-xl border-2 border-border-strong text-ink-muted text-sm font-semibold transition-all duration-200 hover:bg-surface-2 hover:border-border-strong active:scale-[0.98]"
             >
               <MapPin className="h-4 w-4" />
               Explore Farm Shops
@@ -72,8 +72,8 @@ export default function NotFound() {
           </div>
 
           {/* Search */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6">
-            <p className="text-sm font-medium text-slate-900 dark:text-white mb-3">
+          <div className="bg-surface border border-border rounded-2xl p-6">
+            <p className="text-sm font-medium text-ink mb-3">
               Looking for something specific?
             </p>
             <form onSubmit={handleSearch} className="flex gap-2 max-w-md mx-auto">
@@ -87,12 +87,12 @@ export default function NotFound() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search farm shops, counties..."
                 disabled={isSearching}
-                className="flex-1 h-10 px-4 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:border-transparent transition-colors disabled:opacity-50"
+                className="flex-1 h-10 px-4 rounded-lg border border-border bg-surface-2 text-ink text-sm placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-colors disabled:opacity-50"
               />
               <button
                 type="submit"
                 disabled={isSearching || !searchQuery.trim()}
-                className="inline-flex items-center justify-center h-10 w-10 rounded-lg bg-slate-900 dark:bg-slate-50 text-white dark:text-slate-900 transition-all duration-200 hover:bg-slate-800 dark:hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed active:scale-95"
+                className="inline-flex items-center justify-center h-10 w-10 rounded-lg bg-ink text-white transition-all duration-200 hover:bg-ink disabled:opacity-40 disabled:cursor-not-allowed active:scale-95"
                 aria-label="Search"
               >
                 {isSearching ? (
@@ -116,15 +116,15 @@ export default function NotFound() {
               <Link
                 key={d.href}
                 href={d.href}
-                className="group rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 transition-all duration-200 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2 dark:focus:ring-offset-slate-950"
+                className="group rounded-2xl border border-border bg-surface p-5 transition-all duration-200 hover:border-border-strong hover:shadow-md focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 dark:focus:ring-offset-slate-950"
               >
-                <div className="mb-3 inline-flex items-center justify-center h-10 w-10 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 group-hover:bg-slate-200 dark:group-hover:bg-slate-700 transition-colors">
+                <div className="mb-3 inline-flex items-center justify-center h-10 w-10 rounded-lg bg-surface-2 text-ink-muted group-hover:bg-border transition-colors">
                   <Icon className="h-5 w-5" />
                 </div>
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-white mb-1 group-hover:text-slate-700 dark:group-hover:text-slate-200 transition-colors">
+                <h2 className="text-sm font-semibold text-ink mb-1 group-hover:text-ink-muted transition-colors">
                   {d.title}
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-500 leading-relaxed">
+                <p className="text-xs text-ink-subtle leading-relaxed">
                   {d.description}
                 </p>
               </Link>
@@ -142,7 +142,7 @@ export default function NotFound() {
                 window.location.href = '/'
               }
             }}
-            className="inline-flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-colors"
+            className="inline-flex items-center gap-1.5 text-sm text-ink-subtle hover:text-ink-muted transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Go back

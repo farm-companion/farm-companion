@@ -29,18 +29,18 @@ export function SeasonalProduceGrid({ produce, selectedMonth }: SeasonalProduceG
   }, [produce, filter, selectedMonth])
 
   return (
-    <section className="bg-[#FDF8F3] py-16 md:py-20">
+    <section className="bg-paper py-16 md:py-20">
       <div className="max-w-7xl mx-auto px-6">
         {/* Header with filter */}
         <div className="flex items-center justify-between mb-10">
-          <h2 className="text-[28px] font-medium text-[#1A1A1A]">
+          <h2 className="text-[28px] font-medium text-ink">
             Everything in season
           </h2>
 
           <select
             value={filter}
             onChange={e => setFilter(e.target.value as ProduceFilter)}
-            className="text-sm border border-[#EDEDED] rounded-lg px-3 py-2 bg-white text-[#3D3D3D] focus:outline-none focus:ring-2 focus:ring-[#2D5016]"
+            className="text-sm border border-border rounded-lg px-3 py-2 bg-surface text-ink-muted focus:outline-none focus:ring-2 focus:ring-ring"
             aria-label="Filter produce"
           >
             {PRODUCE_FILTERS.map(f => (
@@ -61,7 +61,7 @@ export function SeasonalProduceGrid({ produce, selectedMonth }: SeasonalProduceG
             ))}
           </div>
         ) : (
-          <p className="text-center text-[#8C8C8C] py-12">
+          <p className="text-center text-ink-subtle py-12">
             No produce matches this filter.
           </p>
         )}
@@ -87,7 +87,7 @@ function ProduceCard({ produce, selectedMonth }: ProduceCardProps) {
   return (
     <Link
       href={`/seasonal/${produce.slug}`}
-      className="group block bg-white border border-[#EDEDED] rounded-lg overflow-hidden hover:shadow-md transition-shadow duration-200"
+      className="group block bg-surface border border-border rounded-lg overflow-hidden hover:shadow-md transition-shadow duration-200"
     >
       {/* Image with blocklist-aware fallback */}
       <ProduceImage
@@ -101,11 +101,11 @@ function ProduceCard({ produce, selectedMonth }: ProduceCardProps) {
       <div className="p-3 md:p-4">
         {/* Name + Peak badge */}
         <div className="flex items-start justify-between gap-2 mb-1">
-          <h3 className="text-lg font-medium text-[#1A1A1A] leading-tight">
+          <h3 className="text-lg font-medium text-ink leading-tight">
             {produce.name}
           </h3>
           {isPeak && (
-            <span className="flex-shrink-0 bg-[#2D5016] text-white text-[10px] font-semibold rounded px-1.5 py-0.5 uppercase tracking-wide">
+            <span className="flex-shrink-0 bg-ink text-paper text-[10px] font-semibold rounded px-1.5 py-0.5 uppercase tracking-wide">
               Peak
             </span>
           )}
@@ -113,18 +113,18 @@ function ProduceCard({ produce, selectedMonth }: ProduceCardProps) {
 
         {/* Hook */}
         {hook && (
-          <p className="text-sm italic text-[#5C5C5C] leading-snug line-clamp-2 mb-2">
+          <p className="text-sm italic text-ink-muted leading-snug line-clamp-2 mb-2">
             &ldquo;{hook}&rdquo;
           </p>
         )}
 
         {/* Season range */}
-        <p className="text-[13px] text-[#8C8C8C] mb-2">
+        <p className="text-[13px] text-ink-subtle mb-2">
           {seasonRange}
         </p>
 
         {/* CTA */}
-        <span className="inline-flex items-center gap-1 text-[13px] font-medium text-[#2D5016]">
+        <span className="inline-flex items-center gap-1 text-[13px] font-medium text-accent">
           Find nearby
           <span aria-hidden="true">&rarr;</span>
         </span>

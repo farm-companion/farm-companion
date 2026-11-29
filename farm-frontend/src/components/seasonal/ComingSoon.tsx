@@ -15,13 +15,13 @@ interface ComingSoonProps {
  */
 export function ComingSoon({ content, allProduce }: ComingSoonProps) {
   return (
-    <section className="bg-white py-16 md:py-20">
+    <section className="bg-surface py-16 md:py-20">
       <div className="max-w-7xl mx-auto px-6">
-        <h2 className="text-[28px] font-medium text-[#1A1A1A] mb-4">
+        <h2 className="text-[28px] font-medium text-ink mb-4">
           Coming next month
         </h2>
 
-        <p className="text-base text-[#3D3D3D] leading-relaxed mb-8 max-w-2xl">
+        <p className="text-base text-ink-muted leading-relaxed mb-8 max-w-2xl">
           {content.body}
         </p>
 
@@ -51,7 +51,7 @@ export function ComingSoon({ content, allProduce }: ComingSoonProps) {
                     </span>
                   </div>
                 </div>
-                <p className="text-sm font-medium text-[#1A1A1A]">
+                <p className="text-sm font-medium text-ink">
                   {preview.name}
                 </p>
               </div>

@@ -6302,3 +6302,26 @@ every pin is in-major except the two minimatch 11 ones, which lint exercises dir
 - Verify: npx tsc --noEmit (0, no errors); npx eslint on the four index.ts files (0).
 - Lesson: pick token-mapping targets from rendered pages, not raw-class counts.
 - NEXT: Slice 4.12, list the components the public routes actually render (header, footer, farm card, farm detail, county), excluding seasonal/*, then map their neutrals and check light and dark in the browser.
+
+## Slice 4.12 (2026-11-29): Semantic colour tokens on rendered components
+- Finding: rendered public components are mostly on tokens already; of the 2,120 raw palette classes, most sit in admin pages and unused files. Picked the 8 rendered files with the most raw neutrals.
+- Finding: ThemeProvider sets forcedTheme="light", so the site has no dark mode and every dark: class is dead code. ThemeToggle exists but cannot take effect.
+- DONE: neutrals mapped to ink / ink-muted / ink-subtle / surface / surface-2 / border / border-subtle / border-strong / ring in ConsentBanner, search/CommandPalette, app/not-found, MapAccessibilityFallback, ShopPageClient, ui/Select, ui/Card, ui/Badge; dark: neutral variants removed. not-found: slate gradient replaced by bg-paper (DESIGN.md no-gradient rule); 404 numeral uses text-border-strong.
+- Bug caught in browser and fixed: script mapped text-slate-200 to text-paper, making the 404 numeral invisible on cream.
+- Left alone: ConsentBanner cyan Accept button (off-palette, brand decision), Card dark:bg-[#121214] hex, status colours, seasonal/*.
+- Verify: npx tsc --noEmit (0); eslint on the 8 files: 8 problems before and after (pre-existing); browser on localhost:3001: /this-page-does-not-exist (404 page, consent banner, command palette) and /shop render correctly in light; no new console errors.
+- NEXT: Slice 4.13, decide the ConsentBanner Accept colour (cyan is off-palette) and whether to delete ThemeToggle and the dead dark: classes site-wide.
+
+## Slice 4.13 (2026-11-29): Cookie banner on the brand palette
+- Decision (operator): Accept button uses Vermilion.
+- DONE: ConsentBanner Accept = bg-brand / text-brand-text / hover:bg-brand-hover / ring-ring; shield icon cyan -> Sea Ink (text-accent on bg-accent/10) to keep one Vermilion stamp; cyan gradient wash removed (no-gradient rule); dead dark:ring-offset classes removed.
+- Verify: npx tsc --noEmit (0); browser localhost:3001/shop with consent cleared: Accept computes rgb(211,58,44) on white text (4.5:1 per harvest-theme.css), 130x44 px tap target; banner renders correctly.
+- Operator direction (supersedes the 4.10 /seasonal constraint): the /seasonal page's design style is the preferred style for the site, but its colours must move to the DESIGN.md palette. Layout changes go to Paper first.
+- NEXT: Slice 4.14, record the /seasonal page's design traits (type scale, spacing, section rhythm, card treatment) and move its own colours onto tokens.
+
+## Slice 4.14 (2026-11-29): /seasonal on the brand palette, and its pattern recorded
+- DONE: seasonal colours moved onto tokens in app/seasonal/page.tsx and seasonal/{SeasonalPageClient, MonthBar, SeasonalStars, SeasonalProduceGrid, ComingSoon}. Forest green #2D5016 (not in DESIGN.md; chrome green is ruled out) -> filled states bg-ink text-paper, current-month outline border-ink, text links text-accent (Sea Ink), focus ring-ring. Greys #1A1A1A/#3D3D3D/#5C5C5C/#8C8C8C -> ink / ink-muted / ink-subtle; #EDEDED -> border; #F5F5F5 -> surface-2; #FAF8F5/#FDF8F3 -> paper; white -> surface. CTA band ink with paper text and a surface button.
+- Left alone: SeasonalHero month scrims and dark overlay (sit over photography), ProduceImage fallback gradients, unused seasonal files (FindStockists, MonthWheel, NutritionRadial, SeasonProgress, InSeasonNow).
+- DONE: DESIGN.md section 5 gains "Reference page pattern: /seasonal" (wayfinding strip, photo hero, banded sections, 28px headings, 3-up feature cards, 2/3/5 index grid, ink closing CTA).
+- Verify: npx tsc --noEmit (0); eslint on the 6 files clean; browser localhost:3001/seasonal before/after screenshots: layout unchanged, month pill ink, PEAK tags ink, links Sea Ink, CTA band ink; no new console errors.
+- NEXT: Slice 4.15, check which seasonal files are unused and delete them; then design the next page (shop detail or county) in Paper using the /seasonal pattern.
