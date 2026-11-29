@@ -39,7 +39,7 @@ export async function GET() {
       const title = f.county ? `${f.name}, ${f.county}` : f.name
       const link = `${SITE}/shop/${f.slug}?${UTM}`
       const img = f.images[0].url
-      return `<item><title>${esc(title)}</title><link>${esc(link)}</link><guid isPermaLink="false">${esc(f.slug)}</guid><pubDate>${f.createdAt.toUTCString()}</pubDate><description>${esc(f.description?.slice(0, 400) || title)}</description><enclosure url="${esc(img)}" type="image/jpeg" length="0"/></item>`
+      return `<item><title>${esc(title)}</title><link>${esc(link)}</link><guid isPermaLink="false">${esc(f.slug)}</guid><pubDate>${f.createdAt.toUTCString()}</pubDate><description>${esc(f.description?.slice(0, 400) || title)}</description><enclosure url="${esc(img)}" type="image/webp" length="0"/></item>`
     })
     .join('')
 
