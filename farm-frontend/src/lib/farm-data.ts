@@ -90,6 +90,12 @@ export async function getFarmData(): Promise<FarmShop[]> {
 export async function getFarmStats() {
   try {
     const farms = await getFarmData()
+    // countyCount is a count of real counties only because farms.county is now
+    // canonical: the 280 free-text values it used to hold were a mix of ceremonial
+    // counties, district councils, London boroughs and duplicate spellings, so this
+    // same Set once returned 280 and every surface calling it "counties" was wrong.
+    // The fold is enforced by src/data/uk-counties.ts and its invariant tests; if
+    // free-text counties are ever written back, this number silently lies again.
     const counties = new Set(farms.map((farm: FarmShop) => farm.location?.county).filter(Boolean))
 
     return {

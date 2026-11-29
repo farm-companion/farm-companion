@@ -224,7 +224,7 @@ export default async function CountiesPage() {
         {/* Summary */}
         <div className="mt-12 text-center">
           <p className="text-ink-muted">
-            {listedFarmCount.toLocaleString('en-GB')} farm shops in {Object.keys(farmsByCounty).length} areas across the UK.
+            {listedFarmCount.toLocaleString('en-GB')} farm shops in {Object.keys(farmsByCounty).length} counties across the UK.
           </p>
         </div>
       </div>

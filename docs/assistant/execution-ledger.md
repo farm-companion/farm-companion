@@ -7754,6 +7754,9 @@ workflow visible to GitHub and manually dispatchable. Rollback is `git revert`.
 - Operator instruction: clear the remaining AI descriptions. Of 1,271 stored descriptions, 856 had no provenance source (the old generated marketing copy: "Where Essex's Freshest Flavors Come Home", leaked "Word count"/"SEO keywords"/"Tone" notes, unchecked claims such as "organic"). All 856 backed up to docs/verification/descriptions-backup-2026-11-29.json (856 rows, all with text), then set to null in production.
 - Kept: 415 pipeline descriptions with provenance source "derived" (mostly "X is a farm shop."). None had a cited website URL, so no farm's own words were touched. Some derived lines are wrong (les-halles-aux-poissons is a fish market) and need a separate review before those farms are verified.
 - Verify: 415 descriptions left, 0 unsourced, 0 with prompt notes. /shop/barleylands-farm-shop, /shop/bloom-veg and /shop/pitney-farm-shop return 200 with no AI copy.
+
+---
+
 ---
 
 ## Slice 1.23 — The county fold is applied to production
@@ -7809,3 +7812,68 @@ data was still unfolded, so 7 canonical slugs 404'd on the production site. **Ap
 
 `pnpm tsx src/scripts/migrate-county-taxonomy.ts --revert --apply` restores all 740 rows from
 `countyOriginal`. The column is kept so the undo stays available.
+
+---
+
+## Slice 1.24 — The site says "counties" again, and means it
+
+Goal: undo the stop-gap. Slice 1.18 relabelled every county claim to "areas" because the number
+beside it was a count of 280 free-text values. The fold landed in Slice 1.23, so the word is true
+again. This is the last piece of the county work.
+
+### DONE
+
+- **Re-measured production before writing any copy**, because another session's notes put the active
+  farm count at 2,969 where this work had 3,288. Both are real; they count different populations.
+  Authoritative, today: **3,288 active farms (3,265 with a county, 23 without), 216 suspended, 108
+  counties, every one canonical.** 2,969 is a stricter population (postcode-or-address plus county)
+  and belongs to that session's work on the farm-count copy, so this slice does not touch it.
+- **Nothing was hardcoded, and nothing needed to be.** Every number on these surfaces is already
+  dynamic (`stats.countyCount`, `stats.farmCount`, `Object.keys(farmsByCounty).length`). The bug was
+  never the number: it was the *label* on it. So this slice changes two labels and adds a comment.
+  - `src/components/ShopPageClient.tsx`: "Areas covered" → "Counties"
+  - `src/app/counties/page.tsx`: "N areas across the UK" → "N counties across the UK"
+- `src/lib/farm-data.ts`: `getFarmStats()` needed **no code change** to become correct — the same
+  `new Set(...)` that once returned 280 now returns 108, because the column is canonical. It gained a
+  comment saying exactly that, so nobody reintroduces free-text counties and silently makes the
+  number lie again.
+
+### Verification
+
+Proved what the surfaces will render, rather than inferring it from the database. Ran the real
+`getFarmStats()` and replicated `counties/page.tsx`'s own `groupFarmsByCounty` against production:
+
+```
+getFarmStats().farmCount   : 3288
+getFarmStats().countyCount : 108   <- the stat tile
+grouped county keys        : 108   <- the /counties summary
+listedFarmCount            : 3265
+non-canonical group keys   : 0
+```
+
+So the copy now reads **"108 / Counties"** and **"3,265 farm shops in 108 counties across the UK."**
+Both true. Note `listedFarmCount` is 3,265 and not 3,288 by design: the grouping drops farms with no
+county, and counting the directory total there would overstate the listing.
+
+| command | result |
+|---|---|
+| `npx tsc --noEmit` | clean |
+| `npx eslint` on the three files | clean |
+| `npx tsx --test "src/**/*.test.ts"` | **610 pass, 0 fail** |
+| `next build` | work completes (`✓ Generating static pages (744/744) in 100s`, 358 fold redirects still compiled as 308), then aborts on the known local-only Next 16.4.1 `SecurityFatalError` gate that Vercel does not hit. 744 prerendered paths rather than 1131 because the fold collapsed 168 county slugs, so there are fewer `/find` combinations. |
+
+### Follow-ups
+
+- The 23 county-less active farms are still unreachable by county browse, and they are the reason the
+  two farm counts on the site differ (3,288 in the directory, 3,265 in the county listing). A
+  postcode-to-county backfill would close the gap and is its own slice.
+- `src/components/DynamicSeasonalHeadline.tsx` still references a county count and is still rendered
+  nowhere. Left alone deliberately, as in Slice 1.19; it is dead code either way.
+- The nine taxonomy judgement calls in `docs/assistant/county-taxonomy-proposal.md` remain open.
+- `countyOriginal` could now be declared in `schema.prisma`, since production has the column — but
+  only once every environment does (see Slice 1.21 for why that ordering matters).
+
+### Risk and rollback
+
+Two words of copy and one comment; no logic, no data, no URLs. `git revert` restores the stop-gap
+wording.
