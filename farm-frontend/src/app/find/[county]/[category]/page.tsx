@@ -4,6 +4,7 @@ import Link from 'next/link'
 import Script from 'next/script'
 import {
   getSEOPageData,
+  MIN_FARMS_TO_INDEX,
   generateItemListSchema,
   generateBreadcrumbSchema,
 } from '@/lib/seo-pages'
@@ -52,6 +53,7 @@ export async function generateMetadata({ params }: FindPageProps): Promise<Metad
     alternates: {
       canonical: data.meta.canonical,
     },
+    robots: { index: data.total >= MIN_FARMS_TO_INDEX, follow: true },
   }
 }
 

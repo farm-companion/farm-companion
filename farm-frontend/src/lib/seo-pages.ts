@@ -28,6 +28,14 @@ import { SITE_URL } from '@/lib/site'
 // TYPES
 // =============================================================================
 
+/**
+ * Fewest farms a county or county+category page needs before search engines
+ * are asked to index it. Measured 29 Nov 2026 from /api/farms: 291 of ~540
+ * /find pages listed one farm and 90 listed two, which only repeats those
+ * farms' own pages. Below this the page stays up as noindex,follow.
+ */
+export const MIN_FARMS_TO_INDEX = 3
+
 /** County with farm count from getAllCounties */
 interface CountyWithCount {
   name: string

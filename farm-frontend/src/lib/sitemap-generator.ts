@@ -8,7 +8,7 @@
 import { PRODUCE } from '@/data/produce'
 import { SITE_URL } from '@/lib/site'
 import { getFarmData } from '@/lib/farm-data'
-import { generateSEOPageSitemapEntries } from '@/lib/seo-pages'
+import { generateSEOPageSitemapEntries, MIN_FARMS_TO_INDEX } from '@/lib/seo-pages'
 import { logger } from '@/lib/logger'
 // One slug rule for the route, the sitemap and every link. This file used to
 // define its own, which handled '&' differently; see county-slug.ts for the
@@ -152,13 +152,17 @@ export async function generateSitemapChunks(): Promise<{
   }
 
   // Generate county pages chunk
-  const counties = new Set<string>()
+  // Counties below MIN_FARMS_TO_INDEX are noindex, so they stay out of the sitemap.
+  const countyCounts = new Map<string, number>()
   for (const farm of farms) {
     const county = farm?.location?.county
-    if (county) counties.add(slugifyCountyName(county))
+    if (county) {
+      const slug = slugifyCountyName(county)
+      countyCounts.set(slug, (countyCounts.get(slug) ?? 0) + 1)
+    }
   }
-  
-  const countyArray = Array.from(counties)
+
+  const countyArray = [...countyCounts].filter(([, n]) => n >= MIN_FARMS_TO_INDEX).map(([slug]) => slug)
   const countyChunks = chunkArray(countyArray, SITEMAP_CONFIG.MAX_URLS_PER_SITEMAP)
   
   for (let i = 0; i < countyChunks.length; i++) {
