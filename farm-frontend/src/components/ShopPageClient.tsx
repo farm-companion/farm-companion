@@ -127,7 +127,7 @@ export default function ShopPageClient({ counties, withoutCounty, stats }: ShopP
                 >
                   {stats.countyCount}
                 </motion.div>
-                <div className="text-text-muted dark:text-gray-400">Counties</div>
+                <div className="text-text-muted dark:text-gray-400">Areas covered</div>
               </motion.div>
               <motion.div variants={staggerItem} className="group">
                 <motion.div
