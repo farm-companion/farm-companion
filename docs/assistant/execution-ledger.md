@@ -6370,3 +6370,12 @@ every pin is in-major except the two minimatch 11 ones, which lint exercises dir
 - DONE: JSON-LD sinks escape < as < (shop/page.tsx, shop/[slug]/page.tsx, components/JsonLd.tsx). Pre-existing: plain JSON.stringify let </script> break out.
 - DONE: 07-load enriched path is fill-only per field: reads every field the change writes, drops any already held, skips when none remain, merges provenance only for written fields.
 - Verify: all pipeline tests pass (extract-rules 10/10, 07-load 22/22); tsc clean; localhost:3001/shop/kings-farm-shop 200 with JSON-LD parsing.
+
+## Slice 4.16 (2026-11-29): County page rebuilt on the /seasonal pattern
+- Design: Paper file "Farm Companion", page "County, seasonal pattern" (desktop 1440 + mobile 375), approved by operator 29 Nov 2026.
+- DONE: counties/[slug]/page.tsx rebuilt as bands: breadcrumbs, category strip (ink pill = active, links to ?category=), CountyHero (full-bleed illustration, one display word, one lede, one detail line), farms band (heading, Vermilion "Open on the map" to /map?q=<county>, 2/3/5 grid, pagination), FAQ band (details/summary, same countyFAQs data), ink closing band (to /contact). New components/counties/CountyFarmCard.tsx gates its status line on canClaimVisitable (same rule as farm pages). CountyHero.tsx rewritten. CountyStats.tsx deleted (no other importer).
+- Removed: sidebar stats and "Nearby counties" (sorted by farm count, not distance: Cornwall listed Highland and Norfolk). Average-rating badge removed.
+- Preserved: URL, metadata, canonical, CollectionPage/BreadcrumbList/FAQPage JSON-LD, ?category and ?page params.
+- Verify: npx tsc --noEmit (0); eslint on the 3 files (0); impeccable detect on county files (0, regex only). Browser localhost:3001/counties/cornwall at 1440x900 and 375x812: "Open on the map" at 652-700px on mobile (0.80 screens), first farm card at 720px, no horizontal overflow, all strip pills 44px, FAQ rows 78px; breadcrumb links raised to 24px after measuring 19px. ?category=farm-shops shows 21 of 21. No console errors after reload.
+- Not done (data, not layout): Devon-style true-neighbour band needs county adjacency data; FAQ copy is still generic "this county" text; several farm illustrations carry garbled AI lettering; only 26 of 78 Cornwall farms have a category. components/counties/CountyHero.tsx looks unused (separate file from components/CountyHero.tsx).
+- NEXT: operator review on the live preview, then commit; then the same pattern for the shop detail page in Paper.

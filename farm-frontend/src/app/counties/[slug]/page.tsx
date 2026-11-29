@@ -6,12 +6,11 @@ import {
   getCachedFarmsByCounty,
   getCachedCountyStats,
   getCachedCountyHeroImageUrl,
-  getCachedRelatedCounties,
   getCachedAllCounties,
 } from '@/lib/server-cache-counties'
-import { FarmCard } from '@/components/FarmCard'
+import { CountyFarmCard } from '@/components/counties/CountyFarmCard'
+import type { FarmShop } from '@/types/farm'
 import { CountyHero } from '@/components/CountyHero'
-import { CountyStats } from '@/components/CountyStats'
 import { countyFAQs } from '@/data/county-faqs'
 import { pittiCountyImageUrl } from '@/data/pitti-counties'
 
@@ -94,15 +93,13 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
   // Fetch county stats
   const stats = await getCachedCountyStats(slug)
 
-  // Fetch related counties
-  const relatedCounties = await getCachedRelatedCounties(slug, 6)
-
   // Hero image: a dedicated Pitti county illustration when one exists,
   // otherwise reuse a representative image from the county's own farms so
   // every county page has a hero (no new image generation).
   const heroImageUrl = pittiCountyImageUrl(slug) ?? (await getCachedCountyHeroImageUrl(slug))
 
   const totalPages = Math.ceil(total / limit)
+  const pageHref = (p: number) => `/counties/${slug}?page=${p}${category ? `&category=${category}` : ''}`
 
   return (
     <div className="min-h-screen bg-paper">
@@ -179,174 +176,143 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
       )}
 
       {/* Breadcrumbs */}
-      <div className="border-b border-border">
-        <div className="container mx-auto px-4 py-4">
-          <nav className="flex items-center gap-2 text-caption text-ink-muted">
-            <Link href="/" className="hover:text-brand transition-colors">
-              Home
-            </Link>
-            <span>/</span>
-            <Link href="/counties" className="hover:text-brand transition-colors">
-              Counties
-            </Link>
-            <span>/</span>
-            <span className="font-medium text-ink">{countyName}</span>
-          </nav>
-        </div>
-      </div>
+      <nav aria-label="Breadcrumb" className="bg-paper border-b border-border">
+        <ol className="max-w-7xl mx-auto px-4 md:px-6 py-3 flex items-center gap-2 text-caption text-ink-muted">
+          <li><Link href="/" className="inline-flex items-center min-h-6 hover:text-ink">Home</Link></li>
+          <li aria-hidden="true">/</li>
+          <li><Link href="/counties" className="inline-flex items-center min-h-6 hover:text-ink">Counties</Link></li>
+          <li aria-hidden="true">/</li>
+          <li className="font-medium text-ink" aria-current="page">{countyName}</li>
+        </ol>
+      </nav>
 
-      {/* Hero Section — dedicated Pitti county illustration when one exists,
-          otherwise a representative image reused from the county's farms;
-          typography-led fallback only when a county has no usable imagery. */}
+      {/* Category strip: the /seasonal wayfinding pattern */}
+      {stats && stats.topCategories.length > 0 && (
+        <nav aria-label={`Farm types in ${countyName}`} className="bg-surface border-b border-border">
+          <div className="max-w-7xl mx-auto px-3 md:px-6 overflow-x-auto scrollbar-hide text-[12px] md:text-[13px] font-medium uppercase tracking-[0.04em] whitespace-nowrap">
+            <div className="flex items-center gap-1 w-max mx-auto py-1.5 md:py-2">
+            <Link
+              href={`/counties/${slug}`}
+              aria-current={!category ? 'page' : undefined}
+              className={`flex items-center gap-1.5 min-h-11 px-4 rounded-full shrink-0 ${!category ? 'bg-ink text-paper' : 'text-ink-muted hover:bg-surface-2'}`}
+            >
+              All farms <span className="opacity-70">{stats.total}</span>
+            </Link>
+            {stats.topCategories.map((c) => (
+              <Link
+                key={c.slug}
+                href={`/counties/${slug}?category=${c.slug}`}
+                aria-current={category === c.slug ? 'page' : undefined}
+                className={`flex items-center gap-1.5 min-h-11 px-4 rounded-full shrink-0 ${category === c.slug ? 'bg-ink text-paper' : 'text-ink-muted hover:bg-surface-2'}`}
+              >
+                {c.name} <span className={category === c.slug ? 'opacity-70' : 'text-ink-subtle'}>{c.count}</span>
+              </Link>
+            ))}
+            </div>
+          </div>
+        </nav>
+      )}
+
       <CountyHero
         countyName={countyName}
         total={total}
-        stats={stats}
+        categories={stats?.topCategories ?? []}
         imageUrl={heroImageUrl}
       />
 
-      <div className="container mx-auto px-4 py-8 md:py-12">
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-          {/* Sidebar - Stats & Related */}
-          <aside className="lg:col-span-1">
-            <div className="sticky top-4 space-y-6">
-              {/* County Stats */}
-              {stats && <CountyStats stats={stats} countyName={countyName} />}
-
-              {/* Related Counties */}
-              {relatedCounties.length > 0 && (
-                <div className="bg-surface rounded-[2px] border border-border p-4">
-                  <h2 className="font-semibold text-ink mb-3">
-                    Nearby Counties
-                  </h2>
-                  <div className="space-y-2">
-                    {relatedCounties.map((county: { slug: string; name: string; farmCount: number }) => (
-                      <Link
-                        key={county.slug}
-                        href={`/counties/${county.slug}`}
-                        className="block px-3 py-2 rounded-[2px] text-caption text-ink hover:bg-surface-2 transition-colors"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span>{county.name}</span>
-                          <span className="text-small text-ink-muted">({county.farmCount})</span>
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
-                  <Link
-                    href="/counties"
-                    className="block mt-4 text-caption text-brand hover:underline text-center"
-                  >
-                    View all counties →
-                  </Link>
-                </div>
-              )}
-            </div>
-          </aside>
-
-          {/* Main Content - Farm Grid */}
-          <main className="lg:col-span-3">
-            {/* Results Header */}
-            <div className="mb-6">
-              <h2 className="text-2xl font-bold text-ink mb-2">
-                {category ? `Farms in ${countyName}` : `All Farms in ${countyName}`}
+      {/* Farms band */}
+      <section className="bg-paper py-8 md:py-20">
+        <div className="max-w-7xl mx-auto px-4 md:px-6">
+          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-5 md:mb-10">
+            <div>
+              <h2 className="font-heading text-2xl md:text-[28px] md:leading-[34px] font-medium text-ink">
+                {category ? `Farms in ${countyName}` : `All ${total} farms in ${countyName}`}
               </h2>
-              <p className="text-ink-muted">
-                Showing {farms.length} of {total} {total === 1 ? 'result' : 'results'}
+              <p className="mt-2 text-[15px] text-ink-muted">
+                Showing {farms.length} of {total}
                 {category && (
-                  <>
-                    {' '}
-                    in selected category{' '}
-                    <Link
-                      href={`/counties/${slug}`}
-                      className="text-brand hover:underline"
-                    >
-                      (Clear filter)
-                    </Link>
-                  </>
+                  <> · <Link href={`/counties/${slug}`} className="text-accent hover:underline">Clear filter</Link></>
                 )}
               </p>
             </div>
+            <Link
+              href={`/map?q=${encodeURIComponent(countyName)}`}
+              className="inline-flex items-center justify-center gap-2 h-12 px-6 rounded-xl bg-brand text-brand-text font-semibold text-[15px] hover:bg-brand-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              Open on the map <span aria-hidden="true">&rarr;</span>
+            </Link>
+          </div>
 
-            {/* Farm Grid */}
-            {farms.length > 0 ? (
-              <>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-                  {farms.map((farm: any) => (
-                    <FarmCard key={farm.id} farm={farm} />
-                  ))}
-                </div>
-
-                {/* Pagination */}
-                {totalPages > 1 && (
-                  <div className="flex justify-center gap-2">
-                    {currentPage > 1 && (
-                      <Link
-                        href={`/counties/${slug}?page=${currentPage - 1}${category ? `&category=${category}` : ''}`}
-                        className="px-4 py-2 rounded-[2px] bg-surface border border-border text-ink hover:bg-surface-2 transition-colors"
-                      >
-                        Previous
-                      </Link>
-                    )}
-
-                    <span className="px-4 py-2 text-ink-muted">
-                      Page {currentPage} of {totalPages}
-                    </span>
-
-                    {hasMore && (
-                      <Link
-                        href={`/counties/${slug}?page=${currentPage + 1}${category ? `&category=${category}` : ''}`}
-                        className="px-4 py-2 rounded-[2px] bg-surface border border-border text-ink hover:bg-surface-2 transition-colors"
-                      >
-                        Next
-                      </Link>
-                    )}
-                  </div>
-                )}
-              </>
-            ) : (
-              <div className="text-center py-12">
-                <p className="text-body text-ink-muted mb-4">
-                  No farms found in {countyName}
-                  {category && ' with the selected category'}.
-                </p>
-                {category && (
-                  <Link
-                    href={`/counties/${slug}`}
-                    className="text-brand hover:underline"
-                  >
-                    View all farms in {countyName}
-                  </Link>
-                )}
-              </div>
-            )}
-          </main>
-        </div>
-
-        {/* FAQ Section */}
-        {countyFAQs.length > 0 && (
-          <section className="mt-12 max-w-4xl mx-auto px-4">
-            <h2 className="text-3xl font-bold text-ink mb-8 text-center">
-              Frequently Asked Questions
-            </h2>
-            <div className="space-y-6">
-              {countyFAQs.map((faq: { question: string; answer: string }, index: number) => (
-                <div
-                  key={index}
-                  className="bg-surface rounded-[2px] border border-border p-6"
-                >
-                  <h3 className="text-body font-semibold text-ink mb-3">
-                    {faq.question}
-                  </h3>
-                  <p className="text-ink-muted leading-relaxed">
-                    {faq.answer}
-                  </p>
-                </div>
+          {farms.length > 0 ? (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 md:gap-6">
+              {farms.map((farm: FarmShop) => (
+                <CountyFarmCard key={farm.id} farm={farm} />
               ))}
             </div>
-          </section>
-        )}
-      </div>
+          ) : (
+            <p className="py-12 text-center text-ink-muted">
+              No farms found in {countyName}{category && ' with the selected category'}.{' '}
+              {category && <Link href={`/counties/${slug}`} className="text-accent hover:underline">View all farms in {countyName}</Link>}
+            </p>
+          )}
+
+          {totalPages > 1 && (
+            <nav aria-label="Pagination" className="mt-10 flex items-center justify-center gap-2 text-[15px] font-medium">
+              {currentPage > 1 && (
+                <Link href={pageHref(currentPage - 1)} className="flex items-center min-h-11 px-4 text-accent font-semibold">
+                  <span aria-hidden="true">&larr;</span>&nbsp;Previous
+                </Link>
+              )}
+              <span className="flex items-center justify-center min-w-11 min-h-11 rounded-full bg-ink text-paper" aria-current="page">
+                {currentPage}
+              </span>
+              <span className="text-ink-muted">of {totalPages}</span>
+              {hasMore && (
+                <Link href={pageHref(currentPage + 1)} className="flex items-center min-h-11 px-4 text-accent font-semibold">
+                  Next&nbsp;<span aria-hidden="true">&rarr;</span>
+                </Link>
+              )}
+            </nav>
+          )}
+        </div>
+      </section>
+
+      {/* FAQ band */}
+      {countyFAQs.length > 0 && (
+        <section className="bg-surface border-t border-border py-16 md:py-20">
+          <div className="max-w-7xl mx-auto px-4 md:px-6">
+            <h2 className="font-heading text-2xl md:text-[28px] md:leading-[34px] font-medium text-ink mb-6">
+              Questions about farms in {countyName}
+            </h2>
+            <div className="max-w-3xl divide-y divide-border border-y border-border">
+              {countyFAQs.map((faq: { question: string; answer: string }) => (
+                <details key={faq.question} className="group">
+                  <summary className="flex items-center justify-between gap-4 min-h-14 py-3 cursor-pointer list-none text-[17px] font-semibold text-ink">
+                    {faq.question}
+                    <span aria-hidden="true" className="font-normal text-ink-subtle group-open:rotate-45 transition-transform">+</span>
+                  </summary>
+                  <p className="pb-5 text-ink-muted leading-relaxed max-w-[65ch]">{faq.answer}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Closing band */}
+      <section className="bg-ink py-16 md:py-20">
+        <div className="max-w-3xl mx-auto px-6 flex flex-col items-center gap-8 text-center">
+          <h2 className="font-heading text-[26px] md:text-[32px] leading-tight font-medium text-paper">
+            Know a farm in {countyName} we&apos;ve missed?
+          </h2>
+          <Link
+            href="/contact"
+            className="inline-flex items-center gap-2 h-[52px] px-8 rounded-xl bg-surface text-ink font-semibold hover:bg-surface-2 transition-colors"
+          >
+            Tell us about it <span aria-hidden="true">&rarr;</span>
+          </Link>
+        </div>
+      </section>
     </div>
   )
 }
