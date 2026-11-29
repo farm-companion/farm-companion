@@ -108,8 +108,11 @@ export function cspFor(req: NextRequest) {
   const font = ["'self'", 'data:', 'https://fonts.gstatic.com']
   const frameAncestors = ["'none'"]
 
-  // Enable analytics only if consented
-  if (c.analytics) {
+  // Analytics hosts are always allowed. Consent is enforced by AnalyticsLoader,
+  // which only adds GA when fc_consent says so. Gating the CSP on the cookie
+  // failed: a reload after accepting gets a 304, and the browser keeps the
+  // pre-consent CSP from its cached copy, so GA stayed blocked.
+  {
     connect.push('https://vitals.vercel-insights.com')
     script.push('https://vitals.vercel-insights.com')
     connect.push('https://www.googletagmanager.com')
