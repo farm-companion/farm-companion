@@ -34,8 +34,18 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const canClaim = canClaimVisitable(claimInput)
   // Process farm description to extract keywords and clean for SEO
   const { cleanDescription, seoDescription } = processFarmDescription(shop.description || '')
+  // Unverified snippet: lead with the facts the page has, not the caveat. The
+  // "not confirmed open to visitors" sentence still appears on the page itself,
+  // and nothing here claims the business can be visited.
+  const place = [shop.location.address, shop.location.county, shop.location.postcode]
+    .map((s) => (s ?? '').trim())
+    .filter((s) => s && s !== 'UK')
+    .join(', ')
+  const hasContact = Boolean(shop.contact?.phone || shop.contact?.website)
   const description = !canClaim
-    ? unverifiedDescription(shop.location.county ?? '')
+    ? place
+      ? `${shop.name}, ${place}. Address, map location${hasContact ? ' and contact details' : ''}.`
+      : unverifiedDescription(shop.location.county ?? '')
     : cleanDescription
       ? `${seoDescription.substring(0, 160)}...`
       : `${shop.location.address}, ${shop.location.county} ${shop.location.postcode}`
