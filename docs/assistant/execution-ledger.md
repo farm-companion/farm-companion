@@ -7514,6 +7514,38 @@ until this script writes it.
   1.17 and PR #254's 1.18. The branch was rebuilt on `origin/master` and renumbered 1.19 / 1.20 /
   1.21 before being pushed; the eight source files were verified byte-identical across the rebuild.
 
+### Caught before pushing: declaring the column would have emptied the county pages
+
+The first version of this slice added `countyOriginal` to `schema.prisma`. A build against
+production then logged, repeatedly:
+
+```
+prisma:error Invalid `prisma.farm.findMany()` invocation:
+The column `farms.countyOriginal` does not exist in the current database.
+[counties] getFarmsByCounty failed (expected during build without DB)
+```
+
+**3,562 times in one build.** After undeclaring the column: **0**. (A first attempt to count
+these greped for `countyOriginal does not exist`, which silently matched nothing because the real
+text carries backticks around the column name; the 0 it reported was a false pass, not evidence.)
+
+Declaring a column puts it in the SELECT list of **every** `prisma.farm.findMany()`, so any deploy
+reaching a database that lacks it fails every farm query. The damage is worse than a failure,
+because `queries/counties.ts` catches that error as "expected during build without DB" and returns
+an empty result: county pages would have rendered **empty rather than erroring**, silently, which is
+precisely the SEO loss this whole fold exists to prevent. Merging would have broken every county
+page until someone remembered to add the column.
+
+Fixed by **not declaring the column at all**. It exists in the database via the migration, and only
+`migrate-county-taxonomy.ts` touches it, through raw SQL (`$queryRaw` for the count, `$executeRaw`
+for the writes). `schema.prisma` carries a comment saying the column exists, why it is undeclared,
+and that it may be declared once it exists in every environment. Prisma tolerates a column the
+schema does not mention; it is the reverse that breaks.
+
+**This decouples the code deploy from the database migration, which can now happen in either
+order.** Had the field stayed declared, the migration would have had to be applied *before* the
+deploy, turning a merge into a two-party operation with the site down in between.
+
 ### Risk and rollback
 
 The migration adds a nullable column and the script is dry-run by default, so merging this slice

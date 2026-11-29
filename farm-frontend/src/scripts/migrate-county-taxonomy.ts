@@ -106,7 +106,11 @@ async function revert(apply: boolean): Promise<void> {
     process.exitCode = 1
     return
   }
-  const folded = await prisma.farm.count({ where: { countyOriginal: { not: null } } })
+  // Raw, not prisma.farm.count: countyOriginal is intentionally absent from
+  // schema.prisma (see the comment there), so the typed client cannot see it.
+  const rows = await prisma.$queryRaw<{ n: bigint }[]>`
+    SELECT COUNT(*)::bigint AS n FROM "farms" WHERE "countyOriginal" IS NOT NULL`
+  const folded = Number(rows[0]?.n ?? 0)
   console.log(`${folded} rows carry a countyOriginal and would be restored.`)
   if (folded === 0) {
     console.log('Nothing to revert.')
