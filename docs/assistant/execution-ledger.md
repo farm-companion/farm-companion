@@ -6364,3 +6364,9 @@ every pin is in-major except the two minimatch 11 ones, which lint exercises dir
 - DONE (operator approved): deleted seasonal/{FindStockists, MonthWheel, NutritionRadial, SeasonProgress, InSeasonNow}.tsx (1,188 lines) and their exports in seasonal/index.ts. No file imported them or their secondary exports (MonthSelector, FindStockistsCompact, NutritionPills).
 - Verify: npx tsc --noEmit (0).
 - NEXT: design the next page (shop detail or county) in Paper using the /seasonal reference pattern, for operator review before code.
+
+## Slice 2.5 (2026-11-29): Security fixes from review of e75c11ca (before any load)
+- DONE: extract-rules drops summaries containing < or >; phone must be digits/space/+()- with 7+ digits; postcode must be a UK postcode (normalised). Scraped values are untrusted.
+- DONE: JSON-LD sinks escape < as < (shop/page.tsx, shop/[slug]/page.tsx, components/JsonLd.tsx). Pre-existing: plain JSON.stringify let </script> break out.
+- DONE: 07-load enriched path is fill-only per field: reads every field the change writes, drops any already held, skips when none remain, merges provenance only for written fields.
+- Verify: all pipeline tests pass (extract-rules 10/10, 07-load 22/22); tsc clean; localhost:3001/shop/kings-farm-shop 200 with JSON-LD parsing.

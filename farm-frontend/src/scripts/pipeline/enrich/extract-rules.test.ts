@@ -64,3 +64,19 @@ test('a page that names the farm by its distinctive word passes the check', () =
   const p = page('<title>Beeston Farm | Home</title>', '<p>Welcome to Beeston.</p>')
   assert.equal(extractRuleFacts({ ...p, ...SRC, name: 'Beeston Farm Shop' }).nameMatched, true)
 })
+
+test('a summary carrying markup is dropped, never passed on', () => {
+  const p = page('<meta name="description" content="Fresh veg daily &lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt; at our farm gate.">', '')
+  assert.equal(extractRuleFacts({ ...p, ...SRC }).summary, undefined)
+})
+
+test('phone and postcode must match a strict UK shape', () => {
+  const ld = JSON.stringify({ '@type': 'LocalBusiness', telephone: '<img src=x onerror=alert(1)>', address: { postalCode: 'not a postcode' } })
+  const f = extractRuleFacts({ ...page(`<script type="application/ld+json">${ld}</script>`, ''), ...SRC })
+  assert.equal(f.phone, undefined)
+  assert.equal(f.postcode, undefined)
+  const ok = JSON.stringify({ '@type': 'LocalBusiness', telephone: '+44 1234 567890', address: { postalCode: 'sw1a 1aa' } })
+  const g = extractRuleFacts({ ...page(`<script type="application/ld+json">${ok}</script>`, ''), ...SRC })
+  assert.equal(g.phone?.value, '+44 1234 567890')
+  assert.equal(g.postcode?.value, 'SW1A 1AA')
+})

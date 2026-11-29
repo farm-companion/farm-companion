@@ -145,23 +145,38 @@ export async function applyChangeSet(
       // curated one. Enrich changes are description-only, so this is binary -
       // skip the whole change when a non-empty owner/admin/user description
       // already exists. Read at apply time (covers the export->load race window).
-      let existingEnriched: { provenance: unknown } | null = null
+      // Enrich changes are fill-only: read every field the change writes and
+      // drop any the row already holds, so a value filled between export and
+      // load (or a curated one) is never overwritten. Read at apply time.
+      let fields = change.fields
+      let existingProv: Provenance = {}
       if (change.enriched) {
-        const existing = await prisma.farm.findUnique({ where: { id: change.targetId }, select: { provenance: true, description: true } })
-        const src = (existing?.provenance as Provenance | null)?.description?.source
+        const select: Record<string, true> = { provenance: true, description: true }
+        for (const f of change.fields) select[f.field] = true
+        const existing = (await prisma.farm.findUnique({ where: { id: change.targetId }, select })) as Record<string, unknown> | null
+        existingProv = (existing?.provenance as Provenance | null) ?? {}
+        const src = existingProv.description?.source
         if (existing?.description && src && CURATED_SOURCES.has(src)) {
           report.skipped++
           log('info', 'update skipped: curated description preserved (never-clobber)', { stage: '07', slug: change.slug })
           continue
         }
-        existingEnriched = existing
+        fields = change.fields.filter((f) => { const v = existing?.[f.field]; return v === null || v === undefined || v === '' })
+        if (fields.length === 0) {
+          report.skipped++
+          log('info', 'update skipped: every field already held (fill-only)', { stage: '07', slug: change.slug })
+          continue
+        }
       }
-      for (const diff of change.fields) report.byField[diff.field] = (report.byField[diff.field] ?? 0) + 1
+      for (const diff of fields) report.byField[diff.field] = (report.byField[diff.field] ?? 0) + 1
       report.updated++
-      const data = buildData(change)
-      // Enrich changes carry provenance only for the fields they write; merge so
-      // the other fields keep theirs (buildData alone would replace the whole map).
-      if (change.enriched) data.provenance = { ...((existingEnriched?.provenance as Provenance | null) ?? {}), ...change.provenanceNext }
+      const data = buildData({ ...change, fields })
+      if (change.enriched) {
+        // Merge provenance only for the fields actually written; others keep theirs.
+        const written: Provenance = {}
+        for (const f of fields) if (change.provenanceNext[f.field]) written[f.field] = change.provenanceNext[f.field]
+        data.provenance = { ...existingProv, ...written }
+      }
       if (opts.apply) await prisma.farm.update({ where: { id: change.targetId }, data })
       await linkCategories(prisma, change.targetId, change.categories, categoryIdBySlug, opts.apply, report)
       await attachImages(prisma, change.targetId, change.images, opts.apply, report)

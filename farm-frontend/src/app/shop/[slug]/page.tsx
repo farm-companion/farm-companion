@@ -225,7 +225,7 @@ export default async function ShopPage({ params }: { params: Promise<{ slug: str
       {/* SEO: LocalBusiness JSON-LD + Breadcrumbs */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
       <FarmAnalytics slug={shop.slug} name={shop.name} />
 

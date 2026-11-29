@@ -31,6 +31,9 @@ export interface PageInput {
 
 const MIN_SUMMARY = 40
 const MAX_SUMMARY = 400
+// Scraped values are untrusted: anything that is not plain text of the expected shape is dropped.
+const PHONE = /^\+?[\d\s()-]{7,20}$/
+const UK_POSTCODE = /^([A-Z]{1,2}\d[A-Z\d]?) ?(\d[A-Z]{2})$/
 
 // A bare noun ("butcher") also appears in names and addresses, so each rule
 // needs wording that only a real offer would use.
@@ -113,7 +116,7 @@ export function extractRuleFacts(page: PageInput): RuleFacts {
   }
 
   const summary = metaContent(page.html, 'name', 'description') ?? metaContent(page.html, 'property', 'og:description')
-  if (summary && summary.length >= MIN_SUMMARY && summary.length <= MAX_SUMMARY) facts.summary = { value: summary, ...src }
+  if (summary && !/[<>]/.test(summary) && summary.length >= MIN_SUMMARY && summary.length <= MAX_SUMMARY) facts.summary = { value: summary, ...src }
 
   for (const [tag, rule] of OFFER_RULES) {
     const m = rule.exec(page.text)
@@ -121,9 +124,11 @@ export function extractRuleFacts(page: PageInput): RuleFacts {
   }
 
   for (const node of jsonLdNodes(page.html)) {
-    if (!facts.phone && typeof node.telephone === 'string') facts.phone = { value: node.telephone.trim(), ...src }
+    const tel = typeof node.telephone === 'string' ? node.telephone.trim() : ''
+    if (!facts.phone && PHONE.test(tel) && (tel.match(/\d/g) ?? []).length >= 7) facts.phone = { value: tel, ...src }
     const addr = node.address as Record<string, unknown> | undefined
-    if (!facts.postcode && addr && typeof addr.postalCode === 'string') facts.postcode = { value: addr.postalCode.trim(), ...src }
+    const pc = addr && typeof addr.postalCode === 'string' ? UK_POSTCODE.exec(addr.postalCode.trim().toUpperCase()) : null
+    if (!facts.postcode && pc) facts.postcode = { value: `${pc[1]} ${pc[2]}`, ...src }
   }
   return facts
 }
