@@ -30,6 +30,7 @@ import { CountyImageGenerator } from '../lib/county-image-generator'
 import { uploadCountyImage, countyImageExists } from '../lib/county-blob'
 import { writeFile, mkdir } from 'fs/promises'
 import { existsSync } from 'fs'
+import { slugifyCounty } from '@/lib/county-slug'
 
 const prisma = new PrismaClient()
 const PUBLIC_DIR = join(process.cwd(), 'public', 'images', 'counties')
@@ -69,17 +70,6 @@ function parseArgs(): Options {
   }
 
   return options
-}
-
-/**
- * Slugify county name (matching the query utility)
- */
-function slugifyCounty(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/&/g, ' and ')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
 }
 
 async function generateCountyImages() {

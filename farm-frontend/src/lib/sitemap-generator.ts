@@ -10,6 +10,10 @@ import { SITE_URL } from '@/lib/site'
 import { getFarmData } from '@/lib/farm-data'
 import { generateSEOPageSitemapEntries } from '@/lib/seo-pages'
 import { logger } from '@/lib/logger'
+// One slug rule for the route, the sitemap and every link. This file used to
+// define its own, which handled '&' differently; see county-slug.ts for the
+// five county pages a second slug rule cost the site.
+import { slugifyCounty as slugifyCountyName } from '@/lib/county-slug'
 
 const sitemapGenLogger = logger.child({ route: 'lib/sitemap-generator' })
 
@@ -128,10 +132,6 @@ export async function generateSitemapChunks(): Promise<{
     sitemapGenLogger.warn('Could not load farms data for sitemap', {}, error as Error)
   }
 
-  // Helper function for slugification
-  const slugify = (s: string) =>
-    s.toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
-
   // Generate farm shop pages chunks
   const validFarms = farms.filter(f => f?.slug && f?.name)
   const farmChunks = chunkArray(validFarms, SITEMAP_CONFIG.MAX_URLS_PER_SITEMAP)
@@ -155,7 +155,7 @@ export async function generateSitemapChunks(): Promise<{
   const counties = new Set<string>()
   for (const farm of farms) {
     const county = farm?.location?.county
-    if (county) counties.add(slugify(county))
+    if (county) counties.add(slugifyCountyName(county))
   }
   
   const countyArray = Array.from(counties)

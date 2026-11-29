@@ -92,3 +92,24 @@ test('no live module builds a county URL with its own slug rule', () => {
     assert.equal(found[file] ?? 0, expected, `${file}: locked at ${expected}`)
   }
 })
+
+test('no live module defines a second slug rule of any shape', () => {
+  // The test above catches only the whitespace-shaped copy. sitemap-generator.ts
+  // had defined its own `[^a-z0-9]+` rule that also mapped '&' to " and ", so it
+  // slipped the net for months: the shapes differ, the bug does not.
+  const RULE = String.raw`[^a-z0-9]+`
+  const HOME = 'src/lib/county-slug.ts' // the one legitimate definition
+  const offenders: string[] = []
+  for (const file of walk(join(process.cwd(), 'src'))) {
+    const rel = relative(process.cwd(), file)
+    if (rel === HOME) continue
+    const src = readFileSync(file, 'utf8')
+    if (src.includes('/counties/') && src.includes(RULE)) offenders.push(rel)
+  }
+  assert.deepEqual(
+    offenders,
+    [],
+    `A second county slug rule lives in:\n  ${offenders.join('\n  ')}\n` +
+      `Import slugifyCounty from @/lib/county-slug instead.`,
+  )
+})

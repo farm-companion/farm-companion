@@ -14,6 +14,12 @@
 
 import { prisma } from '@/lib/prisma'
 import { pickCountyHeroImage } from '@/lib/county-hero-image'
+// This file used to define its own slugifyCounty, with an extra '&' step the
+// shared rule does not have. It is the copy that resolves every county route
+// and builds every /counties link, so it was the one that mattered most. No
+// county name, alias or canonical name contains '&' (293 checked), so this is
+// behaviour-neutral today; it stops the route and the sitemap drifting again.
+import { slugifyCounty } from '@/lib/county-slug'
 import { pittiFarmImageUrl } from '@/data/pitti-farms'
 
 /**
@@ -384,17 +390,6 @@ async function getCountyNameFromSlug(slug: string): Promise<string | null> {
     console.warn(`[counties] getCountyNameFromSlug failed (expected during build without DB): ${error}`)
     return null
   }
-}
-
-/**
- * Slugify county name
- */
-function slugifyCounty(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/&/g, ' and ')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
 }
 
 /**

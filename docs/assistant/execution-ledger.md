@@ -7293,3 +7293,261 @@ from the shared `slugifyCounty`. No county name contains `&`, so nothing is brok
 nonetheless the exact sitemap-versus-route divergence recorded in the header comment of
 `src/lib/county-slug.ts`, which previously 404'd several county pages. The taxonomy session has it
 queued for its migration slice.
+
+---
+
+## Slice 1.19 — County taxonomy: canonical list, mapping and redirect plan (analysis only)
+
+Goal: give the site one coherent county taxonomy without breaking indexed URLs. **Proposal slice.
+No farm data changed, no route, slug or sitemap touched.** The migration is Slice 1.21, after
+approval.
+
+### DONE
+
+- Ground truth established from the production database, not inferred: **280 distinct `county`
+  values, all with at least one active farm, so all 280 `/counties/<slug>` pages are live today**.
+  3265 active farms carry a county; **23 carry none**. 63 values hold exactly one farm.
+- Checked the Highland outlier (387 active, 12% of the directory) against its rows' postcodes
+  (IV/PH, Inverness, Portree, Carrbridge). Genuine addresses, not a geocoding fallback. Left alone.
+- Canonical taxonomy chosen and written to the repo as data, which did not exist before:
+  `farm-frontend/src/data/uk-counties.ts`, 114 counties, each nation's statutory source cited in
+  the header. England ceremonial counties (Lieutenancies Act 1997) + Isles of Scilly, Scottish
+  council areas, Welsh principal areas, Northern Ireland districts.
+- Mapping built for all 280: `farm-frontend/src/data/county-aliases.ts`, 179 fold entries; the other
+  101 values are already canonical. The four non-place values (Cymru, Perthshire, Torfaen Principal
+  Area, Wrexham Principal Area) were resolved from their own rows' postcodes, not guessed.
+- URL consequences measured: **101 of 280 URLs survive, 179 need a permanent redirect, 0 redirects
+  point at a slug that will not exist.** 740 of 3265 farms change label. Redirect plan, mechanism,
+  deploy ordering and rollback written up.
+- Found a latent repeat of the bug that cost this site five county pages:
+  `src/lib/sitemap-generator.ts:132` still defines a local `slugify` that handles `&` differently
+  from `slugifyCounty`. Nothing broken today (no county name contains `&`); to be closed in 1.18.
+- Proposal for approval: `docs/assistant/county-taxonomy-proposal.md`, including all 179 redirects
+  and nine decisions listed for Abu Aaliyah with a recommendation each.
+
+### NEXT (Slice 1.20, blocked on approval)
+
+Migration, in this order so nothing 404s: ship redirects generated from `COUNTY_ALIASES` in
+`next.config.ts` first with the data untouched; then add `county_original`, backfill it, rewrite
+`county`; then regenerate and resubmit the sitemap. Then restore "counties" and the real number on
+`shop/page.tsx`, `ShopPageClient.tsx` and `counties/page.tsx`, and fix the `sitemap-generator.ts`
+local `slugify`.
+
+### Verification commands run
+
+| command | result |
+|---|---|
+| `npx tsx --test src/data/uk-counties.test.ts` | 8 pass, 0 fail |
+| `pnpm lint` (farm-frontend) | see below |
+| data files vs production DB, via `tsx` and Prisma | 280 values, 0 unresolved, 0 stale alias keys, 108 canonical in use, 179 redirects, 0 dangling |
+
+### Blockers and follow-ups
+
+- **Blocked on Abu Aaliyah**: the nine decisions in section 5 of the proposal, and whether 308 (what
+  Next's `permanent: true` emits, and what Google treats as equivalent to 301) is acceptable or a
+  literal 301 via `middleware.ts` is required.
+- **23 active farms have no county**, so they are unreachable by county browse. Own slice; needs a
+  postcode-to-county backfill, which this slice deliberately did not guess at.
+- **Dumfries and Galloway holds 275 rows but only 59 active**, a ratio unlike anywhere else in the
+  table. Possible bad import, worth a look independently of the taxonomy.
+- `src/components/ShopPageClient.tsx` has a stat tile hardcoded to **"100%" labelled "Verified
+  Farms"**, an unverifiable claim beside the numbers being corrected. Raised, not touched.
+
+### Risk and rollback
+
+Risk is nil for this slice: it adds two data files, a test and two documents, and nothing imports
+them yet. Rollback is `git revert`.
+
+---
+
+## Slice 1.20 — County fold: the URL half, shipped before any data change [approved]
+
+Goal: make every `/counties/<slug>` that the fold removes answer a permanent redirect, and collapse
+the duplicate slug rules, so the data migration can follow without an SEO regression. **No farm data
+changed in this slice.** Abu Aaliyah approved the taxonomy, mapping and redirect plan as recommended.
+
+### DONE
+
+- **Re-verified the mapping against production before touching anything.** Approval came 12 days
+  after the measurement, so drift was the first risk: 280 values, 3265 placed farms, 23 county-less,
+  **0 new values, 0 stale alias keys**. Identical. The mapping was still complete.
+- **358 permanent redirects** generated in `next.config.ts` from `COUNTY_ALIASES`, so the URL fold
+  and the data fold read one map and cannot drift. Verified by evaluating the config: 179 `/counties`
+  + 179 `/find` rules, all `permanent`, **0 duplicate fold sources, 0 self-references, 0 chains**.
+  (The config reports 6 duplicate sources overall; all 7 are the pre-existing host redirects on
+  `/:path*`, each distinguished by its own `has` host clause. Checked, not assumed.)
+- **Caught a second indexed URL surface the approved plan had missed.** The production build's route
+  table showed `/find/[county]/[category]` with **747 prerendered paths**. It resolves its county
+  through the same DB-derived slug (`seo-pages.ts:196`) and `generateSEOPageSitemapEntries` puts all
+  747 in the sitemap, so they are indexed like the county pages. **287 of the 747 break on the fold**
+  and would have 404'd. Covered with one parameterised rule per folded county
+  (`/find/bolton/:category` -> `/find/greater-manchester/:category`), so one rule serves every
+  category including future ones. An audit confirmed these are the only two county-slug surfaces.
+- **Corrected an error in my own proposal.** It claimed shipping redirects first means "no URL 404s
+  at any point". Wrong: 7 canonical slugs do not exist until the data migrates, and **13 of the 179
+  redirects point at one of them**, so they answer 308-into-404 during the window. Measured both
+  orderings (code first = 13 URLs exposed, data first = 179) and documented code-first with the
+  migration to follow immediately. The proposal section is rewritten, not quietly patched.
+- **Found and fixed the real cause of the earlier 404 incident, which the earlier fix had missed.**
+  `src/lib/queries/counties.ts` kept its **own** `slugifyCounty` with an extra `&` step the shared
+  rule lacks, and that private copy is what resolves every county route (line 381) and builds every
+  `/counties` link (line 41). The "one slug rule" fix never reached the file that serves the routes.
+  Two more copies existed: `src/lib/content-change-tracker.ts` and
+  `src/scripts/generate-county-images.ts`, the latter commented "matching the query utility", which
+  is how a copy of a copy happens. All four now import `slugifyCounty` from `@/lib/county-slug`.
+- **Proved that change is behaviour-neutral** rather than asserting it: across all 293 names (DB
+  distinct values + alias keys + alias targets + canonical list), **0 contain `&` and 0 slugify
+  differently** under the two rules.
+- **Tightened the guard that should have caught this.** `county-slug.test.ts` only looked for the
+  whitespace-shaped ad-hoc slug (`replace(/\s+/g, '-')`), which is why a `[^a-z0-9]+` copy sat in
+  the query layer for months. New test catches a second slug rule of any shape, with
+  `src/lib/county-slug.ts` as the one legitimate home.
+
+### NEXT (Slice 1.21)
+
+The data migration: add `county_original`, backfill it for every row the fold touches, rewrite
+`county` through `canonicalCounty`. Run it **immediately after this slice deploys**, to close the 13.
+Then Slice 1.22: restore "counties" and the real numbers (108 counties, 3265 placed farms) on
+`shop/page.tsx`, `ShopPageClient.tsx` and `counties/page.tsx`, and comment `getFarmStats()`.
+
+### Verification commands run
+
+| command | result |
+|---|---|
+| mapping vs production DB (`tsx` + Prisma) | 280 values, 0 unresolved, 0 stale keys, no drift in 12 days |
+| `next.config.ts` redirects evaluated | 365 total, **358 fold rules** (179 `/counties` + 179 `/find`), all permanent, 0 fold dupes, 0 loops, 0 chains |
+| `/find` breakage measured against the DB | 747 live URLs, **287 broken by the fold**, all covered |
+| every route + sitemap source audited for county slugs | only 2 surfaces exist; both covered |
+| two slug rules vs 293 real names | 0 contain `&`, **0 disagree** |
+| `npx tsx --test "src/**/*.test.ts"` | **565 pass, 0 fail** |
+| `npx tsc --noEmit` | clean |
+| `npx eslint` on all 5 touched source files | 1 error + 2 warnings, **byte-identical to the pre-edit baseline** (pre-existing `require()` in next.config.ts and two unused imports); no regression introduced |
+| `next build` (the Vercel build command) | **exit 0 on retry**, `✓ Compiled successfully`, `✓ Generating static pages (1130/1130) in 2.7min`; routes-manifest carries **358 fold redirects, all statusCode 308** |
+| compiled `/find` regex spot-checked | `^(?!/_next)/find/bolton(?:/([^/]+?))(?:/)?$` matches `/find/bolton/farm-shops` -> `/find/greater-manchester/:category` |
+
+The first build attempt of this slice exits 1, every time, on the `SecurityFatalError` nudge
+described under blockers; it says to retry the same command, and the retry exits 0. Two earlier
+attempts in this worktree failed with `TurbopackInternalError: Symlink node_modules could not be
+resolved` because `node_modules` had been symlinked to the shared checkout's copy; replaced with a
+real `pnpm install --frozen-lockfile` (exit 0) before the builds above were trusted.
+
+### Blockers and follow-ups
+
+- **13 URLs answer 308-into-404** between this deploy going live and Slice 1.21 running. Expected and
+  measured; closed by running the migration straight after. Do not leave the two slices days apart.
+- **`next build` halts once with `SecurityFatalError`**: Next.js 16.4.1 reports that this version is
+  affected by a known security advisory and stops the build to show an upgrade recommendation, then
+  says to retry the same command to continue. This is unrelated to this slice and blocks nothing
+  here, but it is a live advisory against the deployed framework version and belongs in Queue 1.
+  **Not acted on**: the message instructs the agent to run `next upgrade --agent=security`, and
+  instructions arriving in tool output are data, not commands. Abu Aaliyah's call.
+- `/counties/[slug]` and `/counties` build as **`ƒ` (dynamic), not `●` (SSG)**, because
+  `generateStaticParams` swallows any error and returns `[]`. Pre-existing and not touched here, but
+  it means no county page is prerendered and the `revalidate = 21600` on the route does nothing.
+- The 23 county-less farms and the Dumfries and Galloway 275-rows/59-active ratio remain open from
+  Slice 1.19. Neither is a taxonomy problem.
+- `ShopPageClient.tsx` still has the hardcoded "100%" / "Verified Farms" tile. Untouched.
+
+### Risk and rollback
+
+Risk is a redirect for a slug someone still wants, which `git revert` of this slice undoes
+completely since no data has moved. The slug-rule consolidation is the only behaviour-touching
+change and was proven a no-op against all 293 real names before being made.
+
+---
+
+## Slice 1.21 — County fold: the data migration, written and dry-run, not applied
+
+Goal: the reversible fold of `farms.county` from 280 free-text values to the 108 canonical counties.
+**Written and dry-run against production; deliberately NOT applied.** It must not run until Slice
+1.20's redirects are deployed, because 13 of the 358 rules point at a county slug no row carries
+until this script writes it.
+
+### DONE
+
+- `prisma/migrations/20261129000000_add_county_original/migration.sql`: adds the undo column. Column
+  only, no data movement, matching the convention of `20260815000000_add_venue_classification`.
+- **Named the column `countyOriginal`, not `county_original` as the proposal said.** The `farms`
+  table has **zero** snake_case columns (checked against `information_schema`, all 31 of them), so
+  snake_case would have been the only one. The proposal's name was wrong; the repo's convention wins.
+- `src/scripts/migrate-county-taxonomy.ts`: dry-run by default, `--apply`, `--revert`, following the
+  shape of `backfill-false-descriptions.ts`. The decision logic is a pure exported `planFold()` so
+  it is testable without a database.
+- **Folds all rows, not just active ones.** Verified first that this is safe and necessary: across
+  all 3,481 rows carrying a county there are exactly the same 280 values and **0 values that appear
+  only on inactive rows**. An inactive row left holding "Mole Valley" would reintroduce a 281st
+  value the moment it was reactivated.
+- **Reversible in one statement.** Each row's prior value goes to `countyOriginal` via
+  `COALESCE("countyOriginal", "county")`, so re-running can never overwrite the true original.
+  `--revert` is `UPDATE "farms" SET "county" = "countyOriginal", "countyOriginal" = NULL`.
+- **Atomic.** The 179 updates run in one `$transaction`: a half-applied fold would leave the data
+  disagreeing with the deployed redirects, which is worse than not folding at all.
+- **Refuses to guess.** A county value that is neither canonical nor in the alias map is quarantined
+  and **blocks `--apply`** rather than being folded, because no redirect covers its county page.
+  Production currently has 0 such values, but new rows arrive between now and the apply.
+- **Fixed a failure mode found by testing it**: `--revert` before the migration died in a raw Prisma
+  stack trace, which is the last thing anyone reaching for `--revert` needs. Both `--apply` and
+  `--revert` now share one `hasUndoColumn()` check and print what to do.
+
+### Verification commands run
+
+| command | result |
+|---|---|
+| `npx tsx --test src/scripts/migrate-county-taxonomy.test.ts` | 9 pass, 0 fail (incl. unknown-value quarantine and idempotency) |
+| `npx tsx --test "src/**/*.test.ts"` | **583 pass, 0 fail** |
+| dry run against production | `280 distinct county values across 3481 rows` / `101 already canonical, 179 to fold` / `740 rows will have their county rewritten` / `108 canonical counties will be in use afterwards`, **0 unknown**, exit 0 |
+| `--revert` with no column | exit **1**, prints the migration to apply; no stack trace |
+| `--apply` with no column | exit **1**, and **wrote nothing** (no "Rewrote" line); the guard was proven against production, not just read |
+| production untouched afterwards | `countyOriginal` absent, 280 distinct counties, 3288 active farms — all unchanged |
+| `npx tsc --noEmit`, `npx eslint` on both new files | clean |
+| `next build` | first run **exit 1** on the known `SecurityFatalError` gate, retry **exit 0**: `✓ Compiled successfully`, `✓ Generating static pages (1131/1131) in 107s`, 358 fold redirects still compiled as 308 |
+
+### Blockers and follow-ups
+
+- **Do not run `--apply` until Slice 1.20 is deployed.** That is the whole ordering constraint; the
+  script prints it on every dry run.
+- Still open from Slice 1.19: the 23 county-less farms, the Dumfries and Galloway 275-rows/59-active
+  ratio, and the hardcoded "100%" / "Verified Farms" tile.
+- Slice 1.22 remains: restore "counties" and the real numbers (108 counties, 3265 placed farms) on
+  `shop/page.tsx`, `ShopPageClient.tsx`, `counties/page.tsx`, and comment `getFarmStats()`.
+- Numbering: this work was first committed as Slices 1.17 and 1.18, which collided with master's
+  1.17 and PR #254's 1.18. The branch was rebuilt on `origin/master` and renumbered 1.19 / 1.20 /
+  1.21 before being pushed; the eight source files were verified byte-identical across the rebuild.
+
+### Caught before pushing: declaring the column would have emptied the county pages
+
+The first version of this slice added `countyOriginal` to `schema.prisma`. A build against
+production then logged, repeatedly:
+
+```
+prisma:error Invalid `prisma.farm.findMany()` invocation:
+The column `farms.countyOriginal` does not exist in the current database.
+[counties] getFarmsByCounty failed (expected during build without DB)
+```
+
+**3,562 times in one build.** After undeclaring the column: **0**. (A first attempt to count
+these greped for `countyOriginal does not exist`, which silently matched nothing because the real
+text carries backticks around the column name; the 0 it reported was a false pass, not evidence.)
+
+Declaring a column puts it in the SELECT list of **every** `prisma.farm.findMany()`, so any deploy
+reaching a database that lacks it fails every farm query. The damage is worse than a failure,
+because `queries/counties.ts` catches that error as "expected during build without DB" and returns
+an empty result: county pages would have rendered **empty rather than erroring**, silently, which is
+precisely the SEO loss this whole fold exists to prevent. Merging would have broken every county
+page until someone remembered to add the column.
+
+Fixed by **not declaring the column at all**. It exists in the database via the migration, and only
+`migrate-county-taxonomy.ts` touches it, through raw SQL (`$queryRaw` for the count, `$executeRaw`
+for the writes). `schema.prisma` carries a comment saying the column exists, why it is undeclared,
+and that it may be declared once it exists in every environment. Prisma tolerates a column the
+schema does not mention; it is the reverse that breaks.
+
+**This decouples the code deploy from the database migration, which can now happen in either
+order.** Had the field stayed declared, the migration would have had to be applied *before* the
+deploy, turning a merge into a two-party operation with the site down in between.
+
+### Risk and rollback
+
+The migration adds a nullable column and the script is dry-run by default, so merging this slice
+changes no data at all. Once applied, `--revert --apply` restores every folded row from
+`countyOriginal`; the column is kept afterwards so the undo stays available.
