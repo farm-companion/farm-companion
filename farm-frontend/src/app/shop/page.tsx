@@ -155,7 +155,7 @@ async function ShopPageContent() {
       {/* Structured Data for SEO */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
       />
       <ShopPageClient counties={counties} withoutCounty={withoutCounty} stats={stats} />
     </>

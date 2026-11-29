@@ -6692,6 +6692,127 @@ every pin is in-major except the two minimatch 11 ones, which lint exercises dir
 - Fix the `farm-produce-images` ESLint config, the `@tiptap/pm` peer, and the two gitlinks. The
   unparseable twitter-workflow script was already fixed on `master` and came in with the merge.
 
+
+## Slice 2.0 (2026-11-29): Farm content depth, baseline coverage
+- DONE: baseline coverage on active farms (psql, read-only). total 3288; description 3288 (avg 439 chars); website 1250; googlePlaceId 1296; openingHours 1296; phone 1264; venueType set 0; venueVerifiedAt 0.
+- Finding: 2009 descriptions are the one-line template "<name> is a farm shop in <place>." That is a visitability claim with no source (venueType is unknown on every row). 705 have generated-prose tells (nestled, haven, rolling countryside, cherish); 902 are over 200 chars.
+- Finding: 1808 farms have neither a website nor a Place ID, so primary-source research has nothing to start from.
+- BLOCKER (operator decision): what to do with the unsourced template and generated descriptions before enrichment starts.
+- Verify: psql -x -f cov.sql (query recorded in this slice's notes).
+
+## Slice 2.2 (2026-11-29): Cite the source page on enriched descriptions
+- DONE: FieldProvenance gains optional url + fetchedAt (types.ts). Stage 08 reads finalUrl/fetchedAt from the scrape artifact and stamps them on provenance.description ONLY for validator-grounded prose; fallback lines carry no URL. source stays 'derived' so 07-load's never-clobber guard is unchanged.
+- Verify: npx tsx --test src/scripts/pipeline/enrich/08-enrich-content.test.ts (13 pass, 2 new), validate.test.ts (19), export-targets.test.ts (4), stages/policy tests; tsc clean for pipeline files.
+- NEXT: Slice 2.3, fresh run on the 1250 farms with a website: export-targets, scrape_sidecar (robots respected), 08 enrich (DeepSeek spend), review changeset, then 07-load. Needs operator go-ahead for API spend and the DB write.
+
+## Slice 2.3 (2026-11-29): Rules-only fact extraction over Scrapling (no model)
+- Decision (operator): no DeepSeek or Anthropic key; no model in the loop. Exa search enabled for Agent Reach (~/.mcporter/mcporter.json, hosted, no key). LinkedIn left off (LinkedIn terms ban scraping; personal data).
+- DONE: scrape_sidecar.py gains ScraplingCrawler (default --engine=scrapling; crawl4ai kept behind --engine=crawl4ai), html_to_text, extract_hrefs; artifact stores home-page html. Robots, delay, caching unchanged.
+- DONE: enrich/extract-rules.ts (pure): quotes meta/og description (40-400 chars), offer tags from visible text with evidence sentence, phone/postcode from JSON-LD; every fact carries url + fetchedAt. Name gate: a page that never names the farm yields nothing.
+- DONE: enrich/extract-rules-run.ts writes _rule-facts.json for review. No DB writes.
+- Dry run (25 random scrapeable targets, scratch dir): 17 ok, 5 fetch_error (3 dead DNS, 1 bad TLS cert, 1 timeout), 1 empty, 2 robots_blocked. Of 17: summary 5, offers 13, phone 2, postcode 2, name gate blocked 1 (beeston-farm-shop domain now serves gambling spam).
+- Known weak spots: offer evidence is sometimes a bare nav heading ("Butchery"); my-apple-juice tagged cafe from "retailers & cafes stock" (stockist, not a cafe). Needs human review before load.
+- Finding: export-targets only selects farms needing a description: 2220 targets, 150 scrapeable. Farms with existing (incl. generated) descriptions are not in the set.
+- Verify: npx tsx --test src/scripts/pipeline/enrich/*.test.ts (all pass; extract-rules 8/8); farm-pipeline: .venv/bin/python -m unittest scrape_sidecar_test (7 OK); tsc clean for new files.
+- NEXT: Slice 2.4, review sample + map rule facts to a FarmChange for 07-load (offers -> facilities, summary as quoted source text), and flag dead/hijacked websites for removal.
+
+## Slice 4.10 (2026-11-29): Design-system audit and semantic colour tokens, part 1
+- Audit (grep over farm-frontend/src .tsx): 2,120 raw palette classes, 269 hex literals, 151 arbitrary text sizes, 101 arbitrary spacing values, 10 radius variants; ui/Button used in 4 files vs 166 raw <button>. Orphans: components/BackToTopButton.tsx, components/CommandPalette.tsx (imported nowhere).
+- Decision (operator): shipped DESIGN.md palette is the source of truth, not the unshipped Paper direction (Archivo, teal, ochre).
+- DONE: Paper file "Farm Companion" theme brought into line with DESIGN.md / harvest-theme.css (paper, surface, surface-2, ink, ink-muted, ink-subtle, border, brand, accent, destructive; Clash Display + Manrope). --color-ochre left in place: not in DESIGN.md, operator to decide.
+- DONE: neutral gray/slate/zinc classes mapped to semantic tokens (ink, ink-muted, ink-subtle, surface, surface-2, border, border-subtle, ring, paper) in MapSearch, OperatingStatus, Pagination, CuratorsChoice; redundant dark: neutral variants removed (tokens flip by theme). Status colours (green, amber, blue) and hex untouched.
+- Operator constraint: /seasonal must stay close to its current look; keep seasonal/* out of token re-skins unless values are identical.
+- Verify: npx tsc --noEmit (0); npx eslint on the 4 files: 1 error + 3 warnings, identical before and after (pre-existing set-state-in-effect in OperatingStatus:374, MapSearch 686 lines over max-lines); npx impeccable detect src/ exit 0 (regex rules only).
+- Correction (Slice 4.11): the rendered check was impossible; none of the 4 components was imported by any page. Slice 4.10 changed nothing a visitor sees.
+- NEXT: Slice 4.11, same mapping for the next public files, then status colour tokens (open/closing/closed).
+
+## Slice 4.11 (2026-11-29): Delete six unused components
+- Finding: OperatingStatus, CuratorsChoice, Pagination (ui), MapSearch were exported from barrels but imported nowhere; BackToTopButton and top-level CommandPalette (search/CommandPalette is the live one) likewise.
+- DONE (operator approved): deleted the six files (about 2,080 lines) and their export lines in components/shop, components/counties, components/ui and features/map index.ts.
+- Verify: npx tsc --noEmit (0, no errors); npx eslint on the four index.ts files (0).
+- Lesson: pick token-mapping targets from rendered pages, not raw-class counts.
+- NEXT: Slice 4.12, list the components the public routes actually render (header, footer, farm card, farm detail, county), excluding seasonal/*, then map their neutrals and check light and dark in the browser.
+
+## Slice 2.4 (2026-11-29): All 1,250 website farms, fill-only changeset, website issue flags
+- Decision (operator): cover all 1,250 farms with a website, not only description-less ones.
+- DONE: export-targets --all-websites (status active, website not null); default selection unchanged for stage 08. Targets carry hasDescription.
+- DONE: enrich/rule-change.ts: buildRuleChange is fill-only (description, phone, postcode written only where empty), every field cites url + fetchedAt; name-check failures produce no change. websiteIssue flags dns / tls / name_mismatch (timeouts not flagged).
+- DONE: 07-load merges enriched provenance into the existing map. Pre-existing bug: buildData replaced Farm.provenance wholesale, so every stage-08 load wiped other fields' provenance.
+- DONE: extract-rules-run.ts writes _rule-changeset.json and _website-issues.json.
+- Offers are extracted but NOT loaded: Farm has no loadable field and the shop page does not show them. Showing them is a page design change (Paper first).
+- RUNNING: full scrape of 1,146 scrapeable targets (104 social-only) into farm-frontend/.enrichment/rules (gitignored).
+- Verify: all pipeline tests pass (enrich 54, stages 60, policy 24; rule-change 4/4 new, 07-load 20/20 incl. provenance merge).
+- NEXT: review the changeset sample, then 07-load --apply (operator go-ahead), then decide what to do with flagged websites.
+
+## Slice 4.12 (2026-11-29): Semantic colour tokens on rendered components
+- Finding: rendered public components are mostly on tokens already; of the 2,120 raw palette classes, most sit in admin pages and unused files. Picked the 8 rendered files with the most raw neutrals.
+- Finding: ThemeProvider sets forcedTheme="light", so the site has no dark mode and every dark: class is dead code. ThemeToggle exists but cannot take effect.
+- DONE: neutrals mapped to ink / ink-muted / ink-subtle / surface / surface-2 / border / border-subtle / border-strong / ring in ConsentBanner, search/CommandPalette, app/not-found, MapAccessibilityFallback, ShopPageClient, ui/Select, ui/Card, ui/Badge; dark: neutral variants removed. not-found: slate gradient replaced by bg-paper (DESIGN.md no-gradient rule); 404 numeral uses text-border-strong.
+- Bug caught in browser and fixed: script mapped text-slate-200 to text-paper, making the 404 numeral invisible on cream.
+- Left alone: ConsentBanner cyan Accept button (off-palette, brand decision), Card dark:bg-[#121214] hex, status colours, seasonal/*.
+- Verify: npx tsc --noEmit (0); eslint on the 8 files: 8 problems before and after (pre-existing); browser on localhost:3001: /this-page-does-not-exist (404 page, consent banner, command palette) and /shop render correctly in light; no new console errors.
+- NEXT: Slice 4.13, decide the ConsentBanner Accept colour (cyan is off-palette) and whether to delete ThemeToggle and the dead dark: classes site-wide.
+
+## Slice 4.13 (2026-11-29): Cookie banner on the brand palette
+- Decision (operator): Accept button uses Vermilion.
+- DONE: ConsentBanner Accept = bg-brand / text-brand-text / hover:bg-brand-hover / ring-ring; shield icon cyan -> Sea Ink (text-accent on bg-accent/10) to keep one Vermilion stamp; cyan gradient wash removed (no-gradient rule); dead dark:ring-offset classes removed.
+- Verify: npx tsc --noEmit (0); browser localhost:3001/shop with consent cleared: Accept computes rgb(211,58,44) on white text (4.5:1 per harvest-theme.css), 130x44 px tap target; banner renders correctly.
+- Operator direction (supersedes the 4.10 /seasonal constraint): the /seasonal page's design style is the preferred style for the site, but its colours must move to the DESIGN.md palette. Layout changes go to Paper first.
+- NEXT: Slice 4.14, record the /seasonal page's design traits (type scale, spacing, section rhythm, card treatment) and move its own colours onto tokens.
+
+## Slice 4.14 (2026-11-29): /seasonal on the brand palette, and its pattern recorded
+- DONE: seasonal colours moved onto tokens in app/seasonal/page.tsx and seasonal/{SeasonalPageClient, MonthBar, SeasonalStars, SeasonalProduceGrid, ComingSoon}. Forest green #2D5016 (not in DESIGN.md; chrome green is ruled out) -> filled states bg-ink text-paper, current-month outline border-ink, text links text-accent (Sea Ink), focus ring-ring. Greys #1A1A1A/#3D3D3D/#5C5C5C/#8C8C8C -> ink / ink-muted / ink-subtle; #EDEDED -> border; #F5F5F5 -> surface-2; #FAF8F5/#FDF8F3 -> paper; white -> surface. CTA band ink with paper text and a surface button.
+- Left alone: SeasonalHero month scrims and dark overlay (sit over photography), ProduceImage fallback gradients, unused seasonal files (FindStockists, MonthWheel, NutritionRadial, SeasonProgress, InSeasonNow).
+- DONE: DESIGN.md section 5 gains "Reference page pattern: /seasonal" (wayfinding strip, photo hero, banded sections, 28px headings, 3-up feature cards, 2/3/5 index grid, ink closing CTA).
+- Verify: npx tsc --noEmit (0); eslint on the 6 files clean; browser localhost:3001/seasonal before/after screenshots: layout unchanged, month pill ink, PEAK tags ink, links Sea Ink, CTA band ink; no new console errors.
+- NEXT: Slice 4.15, check which seasonal files are unused and delete them; then design the next page (shop detail or county) in Paper using the /seasonal pattern.
+
+## Slice 4.15 (2026-11-29): Delete five unused seasonal components
+- DONE (operator approved): deleted seasonal/{FindStockists, MonthWheel, NutritionRadial, SeasonProgress, InSeasonNow}.tsx (1,188 lines) and their exports in seasonal/index.ts. No file imported them or their secondary exports (MonthSelector, FindStockistsCompact, NutritionPills).
+- Verify: npx tsc --noEmit (0).
+- NEXT: design the next page (shop detail or county) in Paper using the /seasonal reference pattern, for operator review before code.
+
+## Slice 2.5 (2026-11-29): Security fixes from review of e75c11ca (before any load)
+- DONE: extract-rules drops summaries containing < or >; phone must be digits/space/+()- with 7+ digits; postcode must be a UK postcode (normalised). Scraped values are untrusted.
+- DONE: JSON-LD sinks escape < as < (shop/page.tsx, shop/[slug]/page.tsx, components/JsonLd.tsx). Pre-existing: plain JSON.stringify let </script> break out.
+- DONE: 07-load enriched path is fill-only per field: reads every field the change writes, drops any already held, skips when none remain, merges provenance only for written fields.
+- Verify: all pipeline tests pass (extract-rules 10/10, 07-load 22/22); tsc clean; localhost:3001/shop/kings-farm-shop 200 with JSON-LD parsing.
+
+## Slice 4.16 (2026-11-29): County page rebuilt on the /seasonal pattern
+- Design: Paper file "Farm Companion", page "County, seasonal pattern" (desktop 1440 + mobile 375), approved by operator 29 Nov 2026.
+- DONE: counties/[slug]/page.tsx rebuilt as bands: breadcrumbs, category strip (ink pill = active, links to ?category=), CountyHero (full-bleed illustration, one display word, one lede, one detail line), farms band (heading, Vermilion "Open on the map" to /map?q=<county>, 2/3/5 grid, pagination), FAQ band (details/summary, same countyFAQs data), ink closing band (to /contact). New components/counties/CountyFarmCard.tsx gates its status line on canClaimVisitable (same rule as farm pages). CountyHero.tsx rewritten. CountyStats.tsx deleted (no other importer).
+- Removed: sidebar stats and "Nearby counties" (sorted by farm count, not distance: Cornwall listed Highland and Norfolk). Average-rating badge removed.
+- Preserved: URL, metadata, canonical, CollectionPage/BreadcrumbList/FAQPage JSON-LD, ?category and ?page params.
+- Verify: npx tsc --noEmit (0); eslint on the 3 files (0); impeccable detect on county files (0, regex only). Browser localhost:3001/counties/cornwall at 1440x900 and 375x812: "Open on the map" at 652-700px on mobile (0.80 screens), first farm card at 720px, no horizontal overflow, all strip pills 44px, FAQ rows 78px; breadcrumb links raised to 24px after measuring 19px. ?category=farm-shops shows 21 of 21. No console errors after reload.
+- Not done (data, not layout): Devon-style true-neighbour band needs county adjacency data; FAQ copy is still generic "this county" text; several farm illustrations carry garbled AI lettering; only 26 of 78 Cornwall farms have a category. components/counties/CountyHero.tsx looks unused (separate file from components/CountyHero.tsx).
+- NEXT: operator review on the live preview, then commit; then the same pattern for the shop detail page in Paper.
+
+## Slice 4.17 (2026-11-29): Shop detail page rebuilt on the /seasonal pattern
+- Design: Paper file "Farm Companion", page "Shop detail, seasonal pattern" (desktop 1440 + mobile 375, Bennetts Farm Shop), approved by operator.
+- Operator ruling (29 Nov 2026, "use design as drawn"), superseding two earlier rules: (1) with no submitted photo, the farm's Pitti illustration heroes the page (supersedes the 27 May 2026 photo-only imagery law); (2) the map action is a "Directions" route link for every farm (supersedes the unverified "Show on map" label and BANNED_MAP_VERBS). Risk noted to operator: AI illustrations can carry made-up lettering (Bennetts' shows a "JOYAL PLLAND" sign).
+- DONE: FarmPageClient.tsx rewritten as bands: breadcrumbs (Home / Counties / county / farm), hero, "Ring ahead before you travel" band with Directions (Vermilion) / Call / Website, details (Where, Opening hours, Contact), About + offerings only when canClaim, photo gallery when real photos exist, "More farms in <county>" (5 CountyFarmCards + "All N in <county>"), ink "Is this your farm?" band to /contact with Report a fix. shop/[slug]/page.tsx fetches the county's farms for that band. farm-page-actions.ts: mapAction always returns the route link labelled "Directions"; tests updated to the ruling.
+- Kept: canClaim gating of description, offerings, hours and the hero lede ("Registered food producer in ..." when unverified; the drawn "Farm shop in ..." shows only for verified farms). JSON-LD, metadata, URL unchanged.
+- Verify: npx tsc --noEmit (0); eslint on 4 files (0); npx tsx --test farm-claims + farm-page-actions (21 pass, 0 fail); impeccable detect (0, regex only). Browser localhost:3001/shop/bennetts-farm-shop at 1440x900 and 375x812: Directions at 617-665px on mobile (0.76 screens), Call at 677px, no target under 24px, no horizontal overflow, hero illustration renders, no console errors on fresh load.
+- Data findings: 0 of 3,288 active farms have venueVerifiedAt; stored descriptions are AI marketing copy with leaked prompt notes ("Word count", "SEO keywords", "Tone: Ogilvy + Apple") and must be cleaned before any farm is verified; "Report a fix" opens a GitHub issue; no /claim route.
+- Operator reviewed (29 Nov 2026): approved; keep the gated hero line ("Registered food producer in ..." until verified).
+- NEXT: clean stored AI descriptions before any farm is verified.
+
+## Slice 2.6 (2026-11-29): Shop page "in their own words" + offers, from approved Paper designs
+- DONE: lib/farm-sourced.ts parses scraped JSON defensively (quote only when provenance.description cites a page; offers need tag + http(s) url + evidence). Offer-based stock art with cutout modes transparent / white (multiply) / framed.
+- DONE: components/farm/FarmOwnWords.tsx (server): ink plate with quote, source + read date, stock-photo label, nofollow site link; "What X says it has" list with evidence. Renders nothing without sourced data. Slotted into FarmPageClient after About via ownWords prop; getFarmBySlug maps sourced.
+- DONE: pipeline writes offers to Farm.facilities (empty, unread column) fill-only with provenance url; FarmFieldName gains 'facilities'.
+- DONE: dependency @fontsource/ibm-plex-sans-condensed 5.3.0 (OFL-1.1); --font-ui was declared but never loaded.
+- DONE: 20 Vecteezy stock images licensed (commercial, no attribution), WebP in public/images/stock (1.9MB total; one texture + one cutout per page), originals in gitignored .stock-originals with licence records.
+- Verify: tsx --test farm-sourced (7/7), FarmOwnWords.test.tsx (3/3), rule-change (5/5), 07-load (22/22), backfill-false-descriptions (4/4, re-run with tsx; earlier vitest run printed nothing). tsc clean for touched files. localhost:3001/shop/brocksbushes-farm-shop 200, section absent (no data loaded yet).
+- BLOCKER: section not visible on any page until the rule changeset (incl. facilities) is reviewed and loaded with 07-load --apply.
+
+## Slice 4.18 (2026-11-29): Somerset verification sheet, website evidence
+- Operator decision: no phone calls; fill the sheet from what can be read. 45 Somerset websites fetched with Scrapling (robots.txt respected: 4 blocked and skipped, 4 failed); 16 state opening hours, quoted with URL and date in notes. 2 rejected as event/menu times. 2 duplicate pairs (Barleymows, Middlewick) flagged; one row of each kept.
+- Operator signed 14 rows (verified_by Abu Aaliyah, basis "Farm's own website lists opening hours, read 29 Nov 2026; not confirmed by phone"). Dry run: 14 rows will change. NOT yet applied.
+- Operator approved clearing 13 of those farms' stored descriptions (AI marketing copy; 4 still showed prompt notes after processFarmDescription, all carried unchecked claims such as "organic"). Backed up first to docs/verification/somerset-descriptions-backup-2026-11-29.json (13 rows with text), then set to null in production. Verified: 13/13 null, 0 farms verified.
+- APPLIED 2026-11-29T17:45:34Z: 14 Somerset farms verified (venueType shop). Checked /shop/pitney-farm-shop on localhost: "Open to visitors", "Farm shop in Langport, Somerset.", Directions route link, About shows only the Farm Shops category.
+- NEXT: The other ~1,270 stored descriptions have the same problem and need the same treatment before more counties are verified.
+
 ### Postscript, 8 November — the rescan never came, and the dashboard was never a signal
 
 The expectation recorded above was wrong, so it is worth writing down why rather than quietly

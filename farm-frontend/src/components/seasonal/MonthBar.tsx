@@ -42,7 +42,7 @@ export function MonthBar({ currentMonth, selectedMonth, onMonthSelect }: MonthBa
   }, [selectedMonth])
 
   return (
-    <div className="sticky top-0 z-30 bg-white border-b border-[#EDEDED] shadow-sm">
+    <div className="sticky top-0 z-30 bg-surface border-b border-border shadow-sm">
       <div className="max-w-7xl mx-auto px-4">
         <div
           ref={scrollRef}
@@ -51,7 +51,7 @@ export function MonthBar({ currentMonth, selectedMonth, onMonthSelect }: MonthBa
           aria-label="Month selector"
         >
           {/* Fade indicators for mobile scroll */}
-          <div className="pointer-events-none absolute left-0 top-0 bottom-0 w-6 bg-gradient-to-r from-white to-transparent md:hidden z-10" />
+          <div className="pointer-events-none absolute left-0 top-0 bottom-0 w-6 bg-gradient-to-r from-surface to-transparent md:hidden z-10" />
 
           {MONTHS.map(month => {
             const isSelected = month.value === selectedMonth
@@ -69,10 +69,10 @@ export function MonthBar({ currentMonth, selectedMonth, onMonthSelect }: MonthBa
                   relative flex-shrink-0 px-4 py-2 rounded-full text-[15px] font-medium
                   transition-all duration-200 min-w-[44px] min-h-[44px] flex items-center justify-center
                   ${isSelected
-                    ? 'bg-[#2D5016] text-white'
+                    ? 'bg-ink text-paper'
                     : isCurrent
-                      ? 'border-2 border-[#2D5016] text-[#2D5016]'
-                      : 'text-[#5C5C5C] hover:bg-[#F5F5F5]'
+                      ? 'border-2 border-ink text-ink'
+                      : 'text-ink-muted hover:bg-surface-2'
                   }
                 `}
               >
@@ -83,7 +83,7 @@ export function MonthBar({ currentMonth, selectedMonth, onMonthSelect }: MonthBa
           })}
 
           {/* Fade indicator right */}
-          <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-6 bg-gradient-to-l from-white to-transparent md:hidden z-10" />
+          <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-6 bg-gradient-to-l from-surface to-transparent md:hidden z-10" />
         </div>
       </div>
     </div>

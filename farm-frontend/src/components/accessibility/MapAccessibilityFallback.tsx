@@ -105,7 +105,7 @@ export function MapAccessibilityFallback({
       {/* Skip link for keyboard users */}
       <a
         href={`#${skipTargetId}`}
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:bg-white focus:text-gray-900 focus:rounded-lg focus:shadow-lg focus:ring-2 focus:ring-serum focus:ring-offset-2"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:bg-white focus:text-ink focus:rounded-lg focus:shadow-lg focus:ring-2 focus:ring-serum focus:ring-offset-2"
       >
         Skip to farm list
       </a>
@@ -121,9 +121,9 @@ export function MapAccessibilityFallback({
       </div>
 
       {/* Screen reader accessible farm table */}
-      <div className="sr-only focus-within:not-sr-only focus-within:fixed focus-within:inset-4 focus-within:z-[90] focus-within:bg-white focus-within:dark:bg-gray-900 focus-within:rounded-xl focus-within:shadow-2xl focus-within:overflow-auto focus-within:p-4">
+      <div className="sr-only focus-within:not-sr-only focus-within:fixed focus-within:inset-4 focus-within:z-[90] focus-within:bg-surface focus-within:rounded-xl focus-within:shadow-2xl focus-within:overflow-auto focus-within:p-4">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+          <h2 className="text-lg font-semibold text-ink">
             Farm Shops ({farms.length})
           </h2>
           <button
@@ -138,7 +138,7 @@ export function MapAccessibilityFallback({
         </div>
 
         {isExpanded && (
-          <div className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
+          <div className="border border-border rounded-lg overflow-hidden">
             <table
               ref={tableRef}
               id="accessible-farm-table"
@@ -147,58 +147,58 @@ export function MapAccessibilityFallback({
               aria-label="Farm shops in the current map area"
               onKeyDown={handleKeyDown}
             >
-              <thead className="bg-gray-50 dark:bg-gray-800">
+              <thead className="bg-surface-2">
                 <tr>
-                  <th scope="col" className="px-4 py-3 text-left font-semibold text-gray-900 dark:text-white">
+                  <th scope="col" className="px-4 py-3 text-left font-semibold text-ink">
                     Farm Name
                   </th>
-                  <th scope="col" className="px-4 py-3 text-left font-semibold text-gray-900 dark:text-white">
+                  <th scope="col" className="px-4 py-3 text-left font-semibold text-ink">
                     Location
                   </th>
-                  <th scope="col" className="px-4 py-3 text-left font-semibold text-gray-900 dark:text-white">
+                  <th scope="col" className="px-4 py-3 text-left font-semibold text-ink">
                     County
                   </th>
                   {userLocation && (
-                    <th scope="col" className="px-4 py-3 text-left font-semibold text-gray-900 dark:text-white">
+                    <th scope="col" className="px-4 py-3 text-left font-semibold text-ink">
                       Distance
                     </th>
                   )}
-                  <th scope="col" className="px-4 py-3 text-left font-semibold text-gray-900 dark:text-white">
+                  <th scope="col" className="px-4 py-3 text-left font-semibold text-ink">
                     Products
                   </th>
-                  <th scope="col" className="px-4 py-3 text-left font-semibold text-gray-900 dark:text-white">
+                  <th scope="col" className="px-4 py-3 text-left font-semibold text-ink">
                     Action
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+              <tbody className="divide-y divide-border">
                 {farms.map((farm, index) => (
                   <tr
                     key={farm.id}
                     className={`
-                      ${selectedFarmId === farm.id ? 'bg-serum/10' : 'bg-white dark:bg-gray-900'}
+                      ${selectedFarmId === farm.id ? 'bg-serum/10' : 'bg-surface'}
                       ${focusedIndex === index ? 'ring-2 ring-inset ring-serum' : ''}
-                      hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors
+                      hover:bg-surface-2 transition-colors
                     `}
                     tabIndex={focusedIndex === index ? 0 : -1}
                     role="row"
                     aria-selected={selectedFarmId === farm.id}
                   >
-                    <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">
+                    <td className="px-4 py-3 font-medium text-ink">
                       {farm.name}
                     </td>
-                    <td className="px-4 py-3 text-gray-600 dark:text-gray-300">
+                    <td className="px-4 py-3 text-ink-muted">
                       {farm.location.address}, {farm.location.postcode}
                     </td>
-                    <td className="px-4 py-3 text-gray-600 dark:text-gray-300">
+                    <td className="px-4 py-3 text-ink-muted">
                       {farm.location.county}
                     </td>
                     {userLocation && (
-                      <td className="px-4 py-3 text-gray-600 dark:text-gray-300">
+                      <td className="px-4 py-3 text-ink-muted">
                         {getDistance(farm) || 'Unknown'}
                       </td>
                     )}
-                    <td className="px-4 py-3 text-gray-600 dark:text-gray-300">
+                    <td className="px-4 py-3 text-ink-muted">
                       {farm.offerings?.slice(0, 3).join(', ') || 'Various products'}
                       {(farm.offerings?.length || 0) > 3 && ` +${farm.offerings!.length - 3} more`}
                     </td>
@@ -217,7 +217,7 @@ export function MapAccessibilityFallback({
             </table>
 
             {farms.length === 0 && (
-              <p className="p-4 text-center text-gray-600 dark:text-gray-300">
+              <p className="p-4 text-center text-ink-muted">
                 No farms found in the current map area. Try zooming out or adjusting filters.
               </p>
             )}
@@ -225,13 +225,13 @@ export function MapAccessibilityFallback({
         )}
 
         {!isExpanded && (
-          <p className="text-sm text-gray-600 dark:text-gray-300">
+          <p className="text-sm text-ink-muted">
             Press Tab to navigate, Enter to expand the table and browse {farms.length} farm shops.
           </p>
         )}
 
         {/* Keyboard navigation instructions */}
-        <div className="mt-4 p-3 bg-gray-50 dark:bg-gray-800 rounded-lg text-sm text-gray-600 dark:text-gray-300">
+        <div className="mt-4 p-3 bg-surface-2 rounded-lg text-sm text-ink-muted">
           <p className="font-medium mb-1">Keyboard shortcuts:</p>
           <ul className="list-disc list-inside space-y-0.5">
             <li>Arrow Up/Down: Navigate farms</li>

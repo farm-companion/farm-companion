@@ -180,6 +180,9 @@ farm-frontend/security-test-report.json
 # Per-subdir Claude tooling state (impeccable skill install lives here locally).
 farm-frontend/.claude/
 
+# Files moved in from ~/Downloads on 2026-10-14 (local only)
+context/from-downloads/
+
 # Recovered ingestion artefacts for the directory rebuild (local only)
 .analysis/
 

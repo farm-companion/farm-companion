@@ -209,6 +209,17 @@ Flat by default. The system conveys depth with hairline Stone rules and tonal la
 - **Ribbon Section Divider:** A Vermilion ribbon between major sections that visibly wraps off-screen on one side, suggesting an Italian-poster die-cut. Pure CSS, pure decoration.
 - **Sequence Numerals:** Sections numbered `01`, `02` in mono small caps inside a Loam-ink stamp box on Cream, signalling that the page is composed, not auto-generated.
 
+### Reference page pattern: /seasonal (operator choice, 29 Nov 2026)
+The operator prefers the /seasonal page's style for the whole site. New and redesigned pages follow this pattern, in the palette above. Source: `src/components/seasonal/`.
+
+- **Wayfinding strip.** A sticky row of pill links under the header (MonthBar). Uppercase small labels, 44x44 minimum targets, selected item filled `bg-ink text-paper`, current item outlined `border-2 border-ink`.
+- **Photo hero.** Full-bleed photograph with a dark scrim; one display word (`text-4xl md:text-5xl`, semibold, tight tracking), one lede line (`text-xl md:text-2xl`), one short paragraph (`leading-[1.7]`, max 720px), one muted stat line. Text sits in a `max-w-3xl` column.
+- **Sections as bands.** Each section is a full-width band, `py-16 md:py-20`, content in `max-w-7xl px-6`. Bands alternate `bg-surface` and `bg-paper`; the page ends on one `bg-ink` band.
+- **Section heading.** One plain sentence-case heading at 28px, medium weight, `mb-10`. No eyebrow, no subtitle.
+- **Feature cards (3 up).** Photo top, then name (22px medium), one italic quote line (15px, `text-ink-muted`), one detail line (13px, `text-ink-subtle`), one Sea Ink text link with an arrow. `rounded-xl`, hairline border, no shadow.
+- **Index grid (2/3/5 up).** Compact cards: photo, name, a small black PEAK tag where it applies, a date range, one text link. `rounded-lg`, hairline border, shadow only on hover.
+- **Closing call to action.** Centred `bg-ink` band, one sentence in `text-paper`, one white button. One action, nothing else.
+
 ## 6. Do's and Don'ts
 
 ### Do:

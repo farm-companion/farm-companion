@@ -9,7 +9,41 @@ from scrape_sidecar import (
     pick_internal_links,
     build_artifact,
     clean_markdown,
+    html_to_text,
+    extract_hrefs,
+    robots_allows,
 )
+
+
+class TestRobots(unittest.TestCase):
+    def test_a_server_that_never_answers_cannot_stall_the_run(self):
+        def hangs(url, timeout):
+            raise TimeoutError("robots.txt read timed out")
+        self.assertTrue(robots_allows("https://slow.example/", fetch=hangs))
+
+    def test_a_disallow_rule_is_still_obeyed(self):
+        rules = lambda url, timeout: "User-agent: *\nDisallow: /\n"
+        self.assertFalse(robots_allows("https://shy.example/", fetch=rules))
+
+    def test_the_fetch_is_always_given_a_timeout(self):
+        seen = {}
+        def record(url, timeout):
+            seen["timeout"] = timeout
+            return ""
+        robots_allows("https://x.example/", fetch=record)
+        self.assertTrue(0 < seen["timeout"] <= 30)
+
+
+class TestScraplingHelpers(unittest.TestCase):
+    def test_html_to_text_drops_scripts_styles_and_nav(self):
+        html = "<html><head><style>.a{}</style><script>var cafe=1</script></head><body><nav>Cafe Menu</nav><p>We grow &amp; sell <b>eggs</b>.</p></body></html>"
+        text = html_to_text(html)
+        self.assertIn("We grow & sell eggs.", text)
+        self.assertNotIn("cafe", text.lower())  # script and nav text is not page content
+
+    def test_extract_hrefs_returns_link_targets(self):
+        html = '<a href="/about-us">About</a> <a class="x" href=\'https://x.co/shop\'>Shop</a>'
+        self.assertEqual(extract_hrefs(html), ["/about-us", "https://x.co/shop"])
 
 
 class TestPureHelpers(unittest.TestCase):

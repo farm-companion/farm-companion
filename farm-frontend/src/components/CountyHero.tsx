@@ -1,110 +1,54 @@
-// CountyHero — editorial Pitti railway-poster hero for /counties/[slug].
-//
-// Two variants gated by `imageUrl`:
-//   - Pitti: full-bleed background image, gradient overlay, kicker +
-//     bold serif-feel title. Description + badges drop to a slim details
-//     bar directly under the hero so the hero composition stays clean.
-//   - Fallback: the original typography-led hero on a white card,
-//     visually identical to pre-Slice-1.1.3d-2 for counties without
-//     an illustration in the PITTI_COUNTY_IMAGES manifest.
-//
-// Server Component (no client state). Sibling pattern: /shop/[slug]'s
-// editorial hero from Slice 1.1.3b.
-//
-// Slice: 1.1.3d-2
+// CountyHero: full-bleed illustration hero for /counties/[slug], following
+// the /seasonal reference pattern in DESIGN.md (one display word, one lede
+// line, one muted detail line). Counties without imagery get the same text
+// on the paper ground.
 import Image from 'next/image'
-import { Badge } from '@/components/ui/Badge'
-
-interface CountyHeroStats {
-  verified: number
-  averageRating: number
-}
 
 interface CountyHeroProps {
   countyName: string
   total: number
-  stats: CountyHeroStats | null
+  categories: Array<{ name: string; count: number }>
   imageUrl: string | null
 }
 
-function CountyDescription({ countyName, total }: { countyName: string; total: number }) {
-  return (
-    <p className="text-body md:text-heading text-ink-muted mb-6">
-      Discover {total} local farm shops, pick your own farms, organic producers, and
-      agricultural businesses in {countyName}. Support local farmers and enjoy fresh,
-      locally-sourced produce.
-    </p>
-  )
+function detailLine(categories: CountyHeroProps['categories']): string | null {
+  const parts = categories.filter((c) => c.count > 1).slice(0, 3).map((c) => `${c.count} ${c.name.toLowerCase()}`)
+  return parts.length ? parts.join(', ') : null
 }
 
-function CountyBadges({ total, stats }: { total: number; stats: CountyHeroStats | null }) {
-  return (
-    <div className="flex flex-wrap items-center gap-4">
-      <Badge variant="default" size="lg">
-        {total} {total === 1 ? 'Farm' : 'Farms'}
-      </Badge>
-      {stats && stats.verified > 0 && (
-        <Badge variant="success" size="lg">
-          ✓ {stats.verified} Verified
-        </Badge>
-      )}
-      {stats && stats.averageRating > 0 && (
-        <Badge variant="outline" size="lg">
-          ⭐ {stats.averageRating.toFixed(1)} Average Rating
-        </Badge>
-      )}
-    </div>
-  )
-}
+export function CountyHero({ countyName, total, categories = [], imageUrl }: CountyHeroProps) {
+  const lede = `${total} ${total === 1 ? 'farm and producer' : 'farms and producers'} in ${countyName}.`
+  const detail = detailLine(categories)
 
-export function CountyHero({ countyName, total, stats, imageUrl }: CountyHeroProps) {
-  if (imageUrl) {
+  if (!imageUrl) {
     return (
-      <>
-        {/* Pitti full-bleed editorial hero */}
-        <section className="relative h-[60vh] min-h-[400px] max-h-[640px] w-full overflow-hidden">
-          <Image
-            src={imageUrl}
-            alt={`Farms and local producers in ${countyName}`}
-            fill
-            priority
-            sizes="100vw"
-            className="object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/10" />
-          <div className="relative h-full container mx-auto px-4 flex flex-col justify-end pb-12 md:pb-16">
-            <p className="text-caption uppercase tracking-widest text-white/90 mb-3 drop-shadow-md">
-              {total} {total === 1 ? 'Farm' : 'Farms'}
-            </p>
-            <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold text-white drop-shadow-lg">
-              {countyName}
-            </h1>
-          </div>
-        </section>
-        {/* Details bar: description and badges live here so the hero stays clean. */}
-        <section className="border-b border-border bg-surface">
-          <div className="container mx-auto px-4 py-6 md:py-8">
-            <div className="max-w-3xl">
-              <CountyDescription countyName={countyName} total={total} />
-              <CountyBadges total={total} stats={stats} />
-            </div>
-          </div>
-        </section>
-      </>
+      <section className="bg-paper border-b border-border">
+        <div className="max-w-7xl mx-auto px-6 py-16 md:py-20">
+          <h1 className="font-heading text-5xl md:text-6xl font-semibold tracking-tight text-ink mb-4">{countyName}</h1>
+          <p className="text-xl md:text-2xl font-medium text-ink-muted">{lede}</p>
+          {detail && <p className="mt-3 text-[15px] text-ink-subtle">{detail}</p>}
+        </div>
+      </section>
     )
   }
 
-  // Fallback: typography-led hero, visually identical to pre-1.1.3d-2.
   return (
-    <section className="border-b border-border bg-surface">
-      <div className="container mx-auto px-4 py-12 md:py-16">
-        <div className="max-w-3xl">
-          <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-ink mb-4">
-            Farms &amp; Producers in {countyName}
-          </h1>
-          <CountyDescription countyName={countyName} total={total} />
-          <CountyBadges total={total} stats={stats} />
-        </div>
+    <section className="relative h-[340px] md:h-[520px] w-full overflow-hidden">
+      <Image
+        src={imageUrl}
+        alt={`Farms and local producers in ${countyName}`}
+        fill
+        priority
+        sizes="100vw"
+        className="object-cover"
+      />
+      <div className="absolute inset-0 bg-gradient-to-t from-[rgba(15,14,12,0.75)] via-[rgba(15,14,12,0.25)] to-transparent" />
+      <div className="relative h-full max-w-7xl mx-auto px-5 md:px-6 flex flex-col justify-end gap-3 md:gap-4 pb-7 md:pb-16">
+        <h1 className="font-heading text-[44px] leading-[48px] md:text-[64px] md:leading-[68px] font-semibold tracking-tight text-white">
+          {countyName}
+        </h1>
+        <p className="text-[17px] leading-6 md:text-[22px] md:leading-[30px] font-medium text-white/90 max-w-2xl">{lede}</p>
+        {detail && <p className="hidden md:block text-[15px] text-white/75">{detail}</p>}
       </div>
     </section>
   )

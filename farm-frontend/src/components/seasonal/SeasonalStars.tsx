@@ -16,9 +16,9 @@ interface SeasonalStarsProps {
  */
 export function SeasonalStars({ stars, allProduce }: SeasonalStarsProps) {
   return (
-    <section className="bg-white py-16 md:py-20">
+    <section className="bg-surface py-16 md:py-20">
       <div className="max-w-7xl mx-auto px-6">
-        <h2 className="text-[28px] font-medium text-[#1A1A1A] mb-10">
+        <h2 className="text-[28px] font-medium text-ink mb-10">
           Worth seeking out
         </h2>
 
@@ -30,7 +30,7 @@ export function SeasonalStars({ stars, allProduce }: SeasonalStarsProps) {
             return (
               <div
                 key={star.slug}
-                className="bg-white border border-[#EDEDED] rounded-xl overflow-hidden group"
+                className="bg-surface border border-border rounded-xl overflow-hidden group"
               >
                 {/* Image with blocklist-aware fallback */}
                 <ProduceImage
@@ -42,21 +42,21 @@ export function SeasonalStars({ stars, allProduce }: SeasonalStarsProps) {
 
                 {/* Text content */}
                 <div className="p-5">
-                  <h3 className="text-[22px] font-medium text-[#1A1A1A] mb-3">
+                  <h3 className="text-[22px] font-medium text-ink mb-3">
                     {star.name}
                   </h3>
 
-                  <p className="text-[15px] italic text-[#5C5C5C] mb-3 leading-relaxed">
+                  <p className="text-[15px] italic text-ink-muted mb-3 leading-relaxed">
                     &ldquo;{star.hook}&rdquo;
                   </p>
 
-                  <p className="text-[13px] text-[#8C8C8C] mb-4">
+                  <p className="text-[13px] text-ink-subtle mb-4">
                     {star.peakLabel}
                   </p>
 
                   <Link
                     href={`/map?q=${encodeURIComponent(star.name)}`}
-                    className="inline-flex items-center gap-1 text-sm font-medium text-[#2D5016] hover:underline"
+                    className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline"
                   >
                     {star.ctaLabel}
                     <span aria-hidden="true">&rarr;</span>

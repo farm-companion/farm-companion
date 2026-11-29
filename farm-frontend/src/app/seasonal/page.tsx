@@ -74,7 +74,7 @@ export default async function SeasonalPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#FAF8F5]">
+    <main className="min-h-screen bg-paper">
       <JsonLd data={seasonalJsonLd} />
       <SeasonalPageClient
         allProduce={PRODUCE}

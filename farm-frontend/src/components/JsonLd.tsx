@@ -11,7 +11,7 @@ const JsonLd = ({ data }: { data: JsonLdData }) => (
     id="jsonld"
     type="application/ld+json"
     strategy="afterInteractive"
-    dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
+    dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }}
   />
 )
 

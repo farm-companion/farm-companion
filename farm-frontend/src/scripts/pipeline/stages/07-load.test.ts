@@ -256,3 +256,36 @@ test('dry-run enriched update still reports the never-clobber skip and writes no
   assert.equal(report.skipped, 1)
   assert.equal(prisma.calls.filter((c) => c.op === 'update').length, 0)
 })
+
+test('enriched update merges into existing provenance instead of wiping other fields', async () => {
+  const prisma = mockPrisma([], { provenance: { phone: { source: 'google', at: 'p' }, description: { source: 'fsa', at: 'old' } }, description: null })
+  await applyChangeSet(enrichChange('A grounded line about the shop.'), prisma as never, { apply: true })
+  const data = (prisma.calls.find((c) => c.op === 'update')?.args as { data: { provenance: Record<string, { source: string; at: string }> } }).data
+  assert.equal(data.provenance.phone?.source, 'google') // untouched field keeps its source
+  assert.equal(data.provenance.description?.at, 'x')    // the enriched field is replaced
+})
+
+test('enriched update drops any field the row already holds and keeps that field\'s provenance', async () => {
+  const prisma = mockPrisma([], { provenance: { phone: { source: 'google', at: 'p' } }, description: null, phone: '01111 111111' } as never)
+  const change: ChangeSet = [{
+    action: 'update', matchKey: 's', slug: 's', targetId: 'row-s', enriched: true,
+    fields: [
+      { field: 'description', from: null, to: 'Quoted summary.', reason: 'enrich:rules' },
+      { field: 'phone', from: null, to: '02222 222222', reason: 'enrich:rules' },
+    ],
+    provenanceNext: { description: { source: 'derived', at: 'x' }, phone: { source: 'derived', at: 'x' } },
+  }]
+  await applyChangeSet(change, prisma as never, { apply: true })
+  const data = (prisma.calls.find((c) => c.op === 'update')?.args as { data: Record<string, any> }).data
+  assert.equal(data.description, 'Quoted summary.')
+  assert.equal('phone' in data, false)               // held value is never overwritten
+  assert.equal(data.provenance.phone.source, 'google') // and its provenance is untouched
+})
+
+test('enriched update with nothing left to fill is skipped', async () => {
+  const prisma = mockPrisma([], { provenance: null, description: 'Already here.' })
+  const change = enrichChange('New text')
+  const report = await applyChangeSet(change, prisma as never, { apply: true })
+  assert.equal(report.skipped, 1)
+  assert.equal(prisma.calls.filter((c) => c.op === 'update').length, 0)
+})

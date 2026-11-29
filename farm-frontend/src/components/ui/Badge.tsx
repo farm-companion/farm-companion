@@ -31,9 +31,9 @@ const badgeVariants = cva(
     variants: {
       variant: {
         default: [
-          'bg-slate-100 dark:bg-slate-800',
-          'text-slate-700 dark:text-slate-200',
-          'border border-slate-200 dark:border-slate-700',
+          'bg-surface-2',
+          'text-ink-muted',
+          'border border-border',
         ],
         primary: [
           'bg-primary-100 dark:bg-primary-900/50',
@@ -67,9 +67,9 @@ const badgeVariants = cva(
         ],
         outline: [
           'bg-transparent',
-          'text-slate-700 dark:text-slate-200',
-          'border border-slate-300 dark:border-slate-600',
-          'hover:bg-slate-50 dark:hover:bg-slate-800',
+          'text-ink-muted',
+          'border border-border-strong',
+          'hover:bg-surface-2',
         ],
         verified: [
           'bg-primary-50 dark:bg-primary-900/30',
@@ -77,8 +77,8 @@ const badgeVariants = cva(
           'border border-primary-200 dark:border-primary-700',
         ],
         solid: [
-          'bg-slate-900 dark:bg-slate-50',
-          'text-white dark:text-slate-900',
+          'bg-ink',
+          'text-white',
           'border border-transparent',
         ],
       },
@@ -168,7 +168,7 @@ const Badge = React.forwardRef<HTMLSpanElement, BadgeProps>(
             }}
             className={cn(
               'flex-shrink-0 inline-flex items-center justify-center',
-              'rounded-full hover:bg-black/10 dark:hover:bg-white/10',
+              'rounded-full hover:bg-black/10',
               'transition-colors duration-150',
               'focus:outline-none focus:ring-2 focus:ring-offset-1',
               size === 'sm' && 'w-3 h-3',

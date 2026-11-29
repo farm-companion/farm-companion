@@ -241,7 +241,7 @@ export function CommandPalette() {
         <div
           className={cn(
             'overflow-hidden rounded-2xl',
-            'border border-slate-200/80 dark:border-white/[0.08]',
+            'border border-border',
             'bg-white/95 dark:bg-[#121214]/95 backdrop-blur-xl',
             'shadow-2xl dark:shadow-none',
             'animate-in fade-in-0 zoom-in-95 duration-150'
@@ -254,8 +254,8 @@ export function CommandPalette() {
           <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/[0.06] to-transparent dark:block hidden pointer-events-none rounded-t-2xl" />
 
           {/* Search input */}
-          <div className="flex items-center gap-3 px-4 border-b border-slate-200 dark:border-white/[0.06]">
-            <Search className="w-5 h-5 text-slate-600 dark:text-slate-300 flex-shrink-0" />
+          <div className="flex items-center gap-3 px-4 border-b border-border">
+            <Search className="w-5 h-5 text-ink-muted flex-shrink-0" />
             <input
               ref={inputRef}
               type="text"
@@ -264,14 +264,14 @@ export function CommandPalette() {
               placeholder="Search farms, produce, counties..."
               className={cn(
                 'flex-1 h-14 bg-transparent',
-                'text-body text-slate-900 dark:text-slate-100',
-                'placeholder:text-slate-600 dark:placeholder:text-slate-300',
+                'text-body text-ink',
+                'placeholder:text-ink-subtle',
                 'outline-none'
               )}
             />
             <button
               onClick={close}
-              className="p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-white/[0.04] text-slate-600 dark:text-slate-300"
+              className="p-1.5 rounded-md hover:bg-surface-2 text-ink-muted"
               aria-label="Close"
             >
               <X className="w-5 h-5" />
@@ -289,20 +289,20 @@ export function CommandPalette() {
                   router.push(suggestion.href)
                   close()
                 }}
-                className="mb-3 pb-3 border-b border-slate-200 dark:border-white/[0.06]"
+                className="mb-3 pb-3 border-b border-border"
               />
             )}
 
             {/* Search results */}
             {isSearching && query.length >= 2 ? (
               <div className="px-4 py-8 text-center">
-                <p className="text-small text-slate-600 dark:text-slate-300">
+                <p className="text-small text-ink-muted">
                   Searching...
                 </p>
               </div>
             ) : results.length === 0 && query.length >= 3 ? (
               <div className="px-4 py-8 text-center">
-                <p className="text-small text-slate-600 dark:text-slate-300">
+                <p className="text-small text-ink-muted">
                   No results found for "{query}"
                 </p>
               </div>
@@ -322,7 +322,7 @@ export function CommandPalette() {
                           'transition-colors duration-100',
                           isSelected
                             ? 'bg-primary-50 dark:bg-primary-500/10'
-                            : 'hover:bg-slate-100 dark:hover:bg-white/[0.04]'
+                            : 'hover:bg-surface-2'
                         )}
                       >
                         <div
@@ -334,7 +334,7 @@ export function CommandPalette() {
                                 ? 'bg-emerald-100 dark:bg-emerald-500/20'
                                 : result.type === 'county'
                                   ? 'bg-blue-100 dark:bg-blue-500/20'
-                                  : 'bg-slate-100 dark:bg-white/[0.06]'
+                                  : 'bg-surface-2'
                           )}
                         >
                           <Icon
@@ -346,16 +346,16 @@ export function CommandPalette() {
                                   ? 'text-emerald-600 dark:text-emerald-400'
                                   : result.type === 'county'
                                     ? 'text-blue-600 dark:text-blue-400'
-                                    : 'text-slate-600 dark:text-slate-400'
+                                    : 'text-ink-muted'
                             )}
                           />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-small font-medium text-slate-900 dark:text-slate-100 truncate">
+                          <p className="text-small font-medium text-ink truncate">
                             {result.title}
                           </p>
                           {result.subtitle && (
-                            <p className="text-caption text-slate-600 dark:text-slate-300 truncate">
+                            <p className="text-caption text-ink-muted truncate">
                               {result.subtitle}
                             </p>
                           )}
@@ -372,22 +372,22 @@ export function CommandPalette() {
           </div>
 
           {/* Footer hints */}
-          <div className="flex items-center justify-between px-4 py-2.5 border-t border-slate-200 dark:border-white/[0.06] bg-slate-50/50 dark:bg-white/[0.02]">
-            <div className="flex items-center gap-4 text-caption text-slate-600 dark:text-slate-300">
+          <div className="flex items-center justify-between px-4 py-2.5 border-t border-border bg-surface-2">
+            <div className="flex items-center gap-4 text-caption text-ink-muted">
               <span className="flex items-center gap-1">
-                <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/[0.06] text-[10px] font-mono">
+                <kbd className="px-1.5 py-0.5 rounded bg-border text-[10px] font-mono">
                   ↑↓
                 </kbd>
                 Navigate
               </span>
               <span className="flex items-center gap-1">
-                <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/[0.06] text-[10px] font-mono">
+                <kbd className="px-1.5 py-0.5 rounded bg-border text-[10px] font-mono">
                   ↵
                 </kbd>
                 Select
               </span>
               <span className="flex items-center gap-1">
-                <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/[0.06] text-[10px] font-mono">
+                <kbd className="px-1.5 py-0.5 rounded bg-border text-[10px] font-mono">
                   esc
                 </kbd>
                 Close

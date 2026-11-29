@@ -43,6 +43,24 @@ test('buildEnrichChange produces a description-only update located by targetId w
   assert.equal(change.provenanceNext.description?.source, 'derived')
 })
 
+test('a validated description cites the page it was grounded on and when it was fetched', () => {
+  const change = buildEnrichChange(target(), {
+    slug: 's', description: 'A grounded line.', grounded: true, reason: 'validated',
+    sourceUrl: 'https://dales.example/about', fetchedAt: '2026-11-20T10:00:00Z',
+  })
+  assert.equal(change.provenanceNext.description?.url, 'https://dales.example/about')
+  assert.equal(change.provenanceNext.description?.fetchedAt, '2026-11-20T10:00:00Z')
+})
+
+test('a fallback line never cites a source URL, even if one was scraped', () => {
+  const change = buildEnrichChange(target(), {
+    slug: 's', description: 'fb', grounded: false, reason: 'invention_marker',
+    sourceUrl: 'https://dales.example/', fetchedAt: '2026-11-20T10:00:00Z',
+  })
+  assert.equal(change.provenanceNext.description?.url, undefined)
+  assert.equal(change.provenanceNext.description?.fetchedAt, undefined)
+})
+
 test('buildEnrichChange encodes the validator fail code in the reason for fallbacks', () => {
   const change = buildEnrichChange(target(), { slug: 's', description: 'fb', grounded: false, reason: 'invention_marker' })
   assert.equal(change.fields[0].reason, 'enrich:fallback:invention_marker')

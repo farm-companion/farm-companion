@@ -49,10 +49,13 @@ export type FarmFieldName =
   | 'name' | 'description' | 'address' | 'city' | 'county' | 'postcode'
   | 'latitude' | 'longitude' | 'phone' | 'email' | 'website'
   | 'openingHours' | 'status' | 'verified' | 'venueType' | 'venueVerifiedAt'
+  | 'facilities' // rules-extracted offers with evidence (Slice 2.6)
 
 export interface FieldProvenance {
   source: SourceName
   at: string // ISO8601
+  url?: string       // page the value was grounded on (only when it came from that page)
+  fetchedAt?: string // when that page was fetched, ISO8601
 }
 
 /** Per-field provenance map persisted on Farm.provenance (Json). */

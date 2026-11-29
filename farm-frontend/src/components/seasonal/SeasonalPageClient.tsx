@@ -69,14 +69,14 @@ export function SeasonalPageClient({ allProduce, currentMonth }: SeasonalPageCli
       <ComingSoon content={content.comingNext} allProduce={allProduce} />
 
       {/* CTA: Find a farm shop */}
-      <section className="bg-[#2D5016] py-16 md:py-20">
+      <section className="bg-ink py-16 md:py-20">
         <div className="max-w-3xl mx-auto px-6 text-center">
-          <h2 className="text-3xl md:text-[32px] font-medium text-white mb-8">
+          <h2 className="text-3xl md:text-[32px] font-medium text-paper mb-8">
             Now find a farm shop that stocks it.
           </h2>
           <Link
             href="/map"
-            className="inline-flex items-center justify-center gap-2 bg-white text-[#2D5016] px-8 py-4 rounded-xl font-semibold hover:bg-[#F5F5F5] transition-colors duration-200"
+            className="inline-flex items-center justify-center gap-2 bg-surface text-ink px-8 py-4 rounded-xl font-semibold hover:bg-surface-2 transition-colors duration-200"
           >
             Open the map
             <span aria-hidden="true">&rarr;</span>

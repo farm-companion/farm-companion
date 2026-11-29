@@ -36,27 +36,27 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
     const variantClasses = {
       default: [
         // Light Mode: Zinc-warm surface with shadow depth
-        'bg-white border border-zinc-200 shadow-[0_8px_30px_rgb(0,0,0,0.04)]',
+        'bg-white border border-border shadow-[0_8px_30px_rgb(0,0,0,0.04)]',
         // Dark Mode: Obsidian surface with border luminance (no shadow)
-        'dark:bg-[#121214] dark:border-white/[0.08] dark:shadow-none',
+        'dark:bg-[#121214] dark:shadow-none',
       ].join(' '),
       elevated: [
         // Light Mode: Higher shadow for more lift
-        'bg-white border border-zinc-100 shadow-lg',
+        'bg-white border border-border-subtle shadow-lg',
         // Dark Mode: Brighter border luminance
-        'dark:bg-[#121214] dark:border-white/[0.10] dark:shadow-none',
+        'dark:bg-[#121214] dark:shadow-none',
       ].join(' '),
       outlined: [
-        'bg-white border-2 border-zinc-200',
-        'dark:bg-[#121214] dark:border-white/[0.12]',
+        'bg-white border-2 border-border',
+        'dark:bg-[#121214]',
       ].join(' '),
       glass: [
-        'bg-white/80 backdrop-blur-xl border border-zinc-200/60 shadow-glass',
-        'dark:bg-[#121214]/80 dark:border-white/[0.08]',
+        'bg-white/80 backdrop-blur-xl border border-border shadow-glass',
+        'dark:bg-[#121214]/80',
       ].join(' '),
       subtle: [
-        'bg-zinc-50 border border-zinc-100',
-        'dark:bg-[#0A0A0B] dark:border-white/[0.04]',
+        'bg-surface-2 border border-border-subtle',
+        'dark:bg-[#0A0A0B]',
       ].join(' '),
       // Harvest Theme variants - use semantic CSS variables
       harvest: [
@@ -87,9 +87,9 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
           'cursor-pointer transition-all duration-300 ease-out',
           // Light Mode: Shadow increases on hover
           'hover:shadow-[0_20px_40px_rgba(0,0,0,0.08)] hover:-translate-y-1',
-          'hover:border-zinc-300',
+          'hover:border-border-strong',
           // Dark Mode: Border brightens on hover (the "rim light" effect)
-          'dark:hover:border-white/20 dark:hover:-translate-y-1',
+          ' dark:hover:-translate-y-1',
           'active:translate-y-0 active:scale-[0.98]',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2',
           'dark:focus-visible:ring-offset-[#050505]',
@@ -156,7 +156,7 @@ const CardTitle = React.forwardRef<HTMLHeadingElement, CardTitleProps>(
         'font-semibold dark:font-medium',
         harvest
           ? 'text-[hsl(var(--foreground))]'
-          : 'text-zinc-900 dark:text-zinc-50',
+          : 'text-ink',
         className
       )}
       {...props}
@@ -178,7 +178,7 @@ const CardDescription = React.forwardRef<HTMLParagraphElement, CardDescriptionPr
         // Desaturated muted text for dark mode to prevent vibrancy fatigue
         harvest
           ? 'text-[hsl(var(--foreground-secondary))]'
-          : 'text-zinc-600 dark:text-zinc-400',
+          : 'text-ink-muted',
         className
       )}
       {...props}
