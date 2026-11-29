@@ -49,23 +49,14 @@ export interface MapActionResult {
 }
 
 /**
- * Verbs that would turn a locational link into an invitation. The postal
- * address is already in plain text above this link, so hiding the link
- * protects nobody; the claim lives in the label.
+ * Operator ruling, 29 Nov 2026 (Slice 4.17): every farm with coordinates gets
+ * a "Directions" route link. The "ring ahead" band on the page carries the
+ * unconfirmed-visiting warning instead of the button label.
  */
-export const BANNED_MAP_VERBS: readonly string[] = [
-  'visit', 'directions', 'go to', 'travel', 'drive', 'come', 'shop at',
-]
-
-export function mapAction({ canClaim, lat, lng }: MapInput): MapActionResult | null {
+export function mapAction({ lat, lng }: MapInput): MapActionResult | null {
   if (lat == null || lng == null) return null
-  return canClaim
-    ? {
-        href: `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`,
-        label: 'Get directions',
-      }
-    : {
-        href: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
-        label: 'Show on map',
-      }
+  return {
+    href: `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`,
+    label: 'Directions',
+  }
 }

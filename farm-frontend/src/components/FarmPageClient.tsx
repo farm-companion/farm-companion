@@ -1,25 +1,24 @@
 'use client'
 
+// Shop detail page, built from the approved Paper design "Shop detail,
+// seasonal pattern" (Slice 4.17): hero, ring-ahead band with actions,
+// details, more farms in the county, ink closing band.
+//
+// Operator ruling, 29 Nov 2026: with no submitted photo, the farm's Pitti
+// illustration heroes the page (this supersedes the 27 May 2026 photo-only
+// imagery rule), and the map action reads "Directions" for every farm.
+// Visitability claims stay gated on canClaim: unverified farms get the
+// ring-ahead warning, and offerings and the description stay hidden.
 import Link from 'next/link'
 import Image from 'next/image'
-import {
-  MapPin,
-  Phone,
-  Globe,
-  Clock,
-  Navigation,
-  ExternalLink,
-  ArrowRight,
-  CheckCircle,
-  Camera,
-  Shield
-} from 'lucide-react'
-import type { FarmShop, FarmHeroImage } from '@/types/farm'
+import { Globe, ExternalLink } from 'lucide-react'
+import type { FarmShop } from '@/types/farm'
 import { getImageUrl } from '@/types/farm'
 import { ObfuscatedEmail, ObfuscatedPhone } from './ObfuscatedContact'
-import { StatusBadge } from './StatusBadge'
+import { CountyFarmCard } from './counties/CountyFarmCard'
 import { hoursStatus, mapAction } from '@/lib/farm-page-actions'
 import { slugifyCounty } from '@/lib/county-slug'
+import { pittiFarmImageUrl } from '@/data/pitti-farms'
 
 interface FarmPageClientProps {
   shop: FarmShop
@@ -27,384 +26,212 @@ interface FarmPageClientProps {
   issueUrl: string
   /** Task 7 gate result, computed server-side from farm-claims.ts; not the legacy shop.verified field. */
   canClaim: boolean
+  nearby: FarmShop[]
+  countyTotal: number
 }
 
-export function FarmPageClient({
-  shop,
-  cleanDescription,
-  issueUrl,
-  canClaim
-}: FarmPageClientProps) {
+const OUTLINE =
+  'inline-flex items-center justify-center gap-2 min-h-12 px-5 rounded-xl border border-border-strong bg-surface text-[15px] font-semibold text-ink hover:bg-surface-2 transition-colors'
+const LABEL = 'text-[12px] md:text-[13px] font-semibold uppercase tracking-[0.04em] text-ink-subtle'
+
+export function FarmPageClient({ shop, cleanDescription, issueUrl, canClaim, nearby = [], countyTotal = 0 }: FarmPageClientProps) {
   const { name, location, contact, offerings, hours } = shop
   const openingHours = hoursStatus({ canClaim, hours })
   const map = mapAction({ canClaim, lat: location.lat, lng: location.lng })
-
-  // Imagery law (design-law-reconciliation 2026-05-27, DESIGN_BRIEF §2): only a
-  // real submitted photograph heroes the page. No AI illustration stands in for
-  // a documentary photo of the farm. Absent a photo, the hero IS the name — the
-  // typographic default below. (selectFarmHeroImage already returns only photos.)
-  const heroImage: FarmHeroImage | null =
-    shop.heroImage?.style === 'photo' ? shop.heroImage : null
+  const countySlug = location.county ? slugifyCounty(location.county) : null
+  const town = location.city && location.city !== location.county ? location.city : null
+  const placeLine = [town, location.county].filter(Boolean).join(', ')
+  const heroUrl = shop.heroImage?.style === 'photo' ? shop.heroImage.url : pittiFarmImageUrl(shop.slug)
+  const gallery = (shop.images ?? [])
+    .map((img) => getImageUrl(img))
+    .filter((u): u is string => !!u && !u.includes('maps.googleapis.com/maps/api/place/photo'))
 
   return (
     <>
-      {/* Breadcrumbs */}
-      <div className="border-b border-border">
-        <div className="container mx-auto px-4 py-1">
-          <nav className="flex items-center gap-2 text-caption text-ink-muted">
-            <Link href="/" className="inline-flex items-center min-h-[48px] hover:text-brand transition-colors">
-              Home
-            </Link>
-            <span>/</span>
-            <Link href="/map" className="inline-flex items-center min-h-[48px] hover:text-brand transition-colors">
-              Map
-            </Link>
-            <span>/</span>
-            <span className="font-medium text-ink">{name}</span>
-          </nav>
-        </div>
-      </div>
+      <nav aria-label="Breadcrumb" className="bg-paper border-b border-border">
+        <ol className="max-w-7xl mx-auto px-4 md:px-6 py-3 flex flex-wrap items-center gap-2 text-caption text-ink-muted">
+          <li><Link href="/" className="inline-flex items-center min-h-6 hover:text-ink">Home</Link></li>
+          <li aria-hidden="true">/</li>
+          <li><Link href="/counties" className="inline-flex items-center min-h-6 hover:text-ink">Counties</Link></li>
+          {countySlug && (
+            <>
+              <li aria-hidden="true">/</li>
+              <li><Link href={`/counties/${countySlug}`} className="inline-flex items-center min-h-6 hover:text-ink">{location.county}</Link></li>
+            </>
+          )}
+          <li aria-hidden="true">/</li>
+          <li className="font-medium text-ink" aria-current="page">{name}</li>
+        </ol>
+      </nav>
 
-      {/* Editorial Hero (Slice 1.1.3b)
-       * Image branch: full-bleed Apothecary illustration or admin photo,
-       * gradient overlay, serif title, county kicker.
-       * Null branch: typography-led hero with serif title + vertical
-       * line accents, no image. Pattern adapted from
-       * src/components/best/editorial/EditorialHero.tsx and the header
-       * block of src/components/best/EditorialArticle.tsx. */}
-      {heroImage ? (
-        <section className="relative h-[34vh] min-h-[240px] md:h-[60vh] md:min-h-[420px] max-h-[720px] overflow-hidden bg-paper">
-          <div className="absolute inset-0">
-            <Image
-              src={heroImage.url}
-              alt={heroImage.alt}
-              fill
-              priority
-              sizes="100vw"
-              className="object-cover"
-            />
-            {/* Only real submitted photographs reach this branch; a firm
-              * gradient anchors the title against varied photography. */}
-            <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/15 to-black/75" />
-          </div>
-          <div className="relative h-full flex flex-col items-center justify-end pb-6 md:pb-20 text-center px-6">
-            <div className="hidden md:block w-px h-10 md:h-14 bg-white/80 mb-7" aria-hidden="true" />
-            <h1 className="font-clash text-3xl md:text-5xl lg:text-6xl xl:text-7xl font-semibold text-white tracking-tight leading-[1.05] text-balance max-w-5xl drop-shadow-[0_4px_28px_rgba(0,0,0,0.85)]">
-              {name}
-            </h1>
-            <p className="mt-2 md:mt-5 text-xs md:text-base text-white tracking-[0.25em] uppercase font-semibold drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)]">
-              {location.county}
-            </p>
-          </div>
-        </section>
-      ) : (
-        /* Typographic default (DESIGN_BRIEF §6.1): the hero IS the name.
-         * All-light Pitti Press — Clash Display ink on cream, sea-ink kicker,
-         * hairline rules. This is the page, not a fallback. */
-        /* Mobile is a task surface, not an editorial spread: someone who
-         * typed this farm's name into Google already knows it, so the name
-         * states itself and gets out of the way. The railway-poster register
-         * (hairlines, display scale, generous air) stays from md up, where
-         * there is room for it above the facts. */
-        <section className="bg-paper py-8 md:py-32">
-          <div className="container mx-auto px-6 text-center max-w-4xl">
-            <div className="hidden md:block w-px h-10 md:h-14 bg-[var(--border)] mx-auto mb-8" aria-hidden="true" />
-            <p className="text-xs md:text-sm tracking-[0.25em] uppercase text-accent font-semibold mb-3 md:mb-7">
-              {location.county}
-            </p>
-            <h1 className="font-clash text-4xl md:text-6xl lg:text-7xl xl:text-8xl font-semibold text-ink tracking-tight leading-[1.05] md:leading-[1.0] text-balance">
-              {name}
-            </h1>
-            <div className="hidden md:block w-px h-10 md:h-14 bg-[var(--border)] mx-auto mt-8" aria-hidden="true" />
-          </div>
-        </section>
-      )}
-
-      {/* Details bar: the three things a visitor who typed this farm's name
-       * arrived to find. Where it is, when it is open, and how to reach it.
-       * All of it sits inside the first screen at 375x812, because 374 of the
-       * site's 431 search clicks land on this page and the previous layout
-       * put the first action at 851px. */}
-      <section className="border-b border-border bg-paper">
-        <div className="container mx-auto px-4 py-5 md:py-6 space-y-4">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            {canClaim && (
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-accent text-accent text-[13px] font-semibold">
-                <Shield className="h-4 w-4" />
-                Verified
-              </div>
-            )}
-            {/* StatusBadge reads shop.hours, a dead field today. Gated on
-                canClaim so the moment that mapping is wired up it does
-                not start showing open/closed states for unverified
-                venues (Task 7 fix round 2). */}
-            {canClaim && <StatusBadge openingHours={hours} className="text-[13px] px-3 py-1.5" />}
-          </div>
-
-          <p className="flex items-start gap-2 text-body text-ink">
-            <MapPin className="h-5 w-5 flex-shrink-0 mt-0.5 text-ink-muted" aria-hidden="true" />
-            <span>{location.address}, {location.county} {location.postcode}</span>
-          </p>
-
-          {/* An absent opening-hours table used to render nothing at all, so a
-              reader could not tell a farm with no hours from a page that never
-              held them. No row in the database has parsed hours today, so this
-              is what every page says. */}
-          {openingHours.kind === 'unconfirmed' && (
-            <p className="flex items-start gap-2 text-caption text-ink-muted">
-              <Clock className="h-5 w-5 flex-shrink-0 mt-0.5" aria-hidden="true" />
-              <span>
-                {openingHours.label}.{' '}
-                {contact?.phone ? 'Ring ahead before travelling.' : null}
-              </span>
+      <section className={`relative w-full overflow-hidden ${heroUrl ? 'h-[300px] md:h-[480px]' : 'bg-paper'}`}>
+        {heroUrl && (
+          <>
+            <Image src={heroUrl} alt="" fill priority sizes="100vw" className="object-cover object-[65%_center] md:object-center" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[rgba(15,14,12,0.8)] via-[rgba(15,14,12,0.25)] to-transparent" />
+          </>
+        )}
+        <div className={`relative h-full max-w-7xl mx-auto px-5 md:px-6 flex flex-col justify-end gap-2 md:gap-3 ${heroUrl ? 'pb-6 md:pb-14' : 'py-12 md:py-20'}`}>
+          <h1 className={`font-heading text-[36px] leading-10 md:text-[64px] md:leading-[68px] font-semibold tracking-tight text-balance ${heroUrl ? 'text-white' : 'text-ink'}`}>
+            {name}
+          </h1>
+          {placeLine && (
+            <p className={`text-base md:text-[22px] md:leading-[30px] font-medium ${heroUrl ? 'text-white/90' : 'text-ink-muted'}`}>
+              {canClaim ? 'Farm shop' : 'Registered food producer'} in {placeLine}.
             </p>
           )}
+          {location.address && (
+            <p className={`hidden md:block text-[15px] ${heroUrl ? 'text-white/75' : 'text-ink-subtle'}`}>
+              {location.address}{location.postcode ? ` ${location.postcode}` : ''}
+            </p>
+          )}
+        </div>
+      </section>
 
-          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3">
-            {/* The address is printed in full directly above, so withholding a
-                map link protects nobody. The claim lives in the label: an
-                unverified farm is shown on a map, a verified one is a place
-                you are invited to travel to. */}
+      <section className="bg-surface border-b border-border">
+        <div className="max-w-7xl mx-auto px-4 md:px-6 py-6 md:py-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 md:gap-8">
+          <div className="max-w-[620px]">
+            <h2 className="font-heading text-xl md:text-[22px] md:leading-7 font-medium text-ink">
+              {canClaim ? 'Open to visitors' : 'Ring ahead before you travel'}
+            </h2>
+            <p className="mt-1.5 text-[15px] md:text-base leading-[23px] md:leading-[25px] text-ink-muted">
+              {canClaim
+                ? 'We have confirmed this farm welcomes visitors. Check the hours below before you set off.'
+                : `${name} is on the food register, but we have not yet confirmed it is open to visitors, or its opening hours.`}
+            </p>
+          </div>
+          <div className="grid grid-cols-2 sm:flex gap-3 shrink-0">
             {map && (
               <a
                 href={map.href}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-[2px] bg-brand text-brand-text text-[16px] font-semibold transition-colors duration-200 hover:bg-brand-hover active:scale-[0.98]"
+                className="col-span-2 inline-flex items-center justify-center gap-2 min-h-12 px-6 rounded-xl bg-brand text-brand-text text-[15px] font-semibold hover:bg-brand-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
-                <Navigation className="h-4 w-4" aria-hidden="true" />
-                {map.label}
+                {map.label} <span aria-hidden="true">&rarr;</span>
               </a>
             )}
-            {contact?.phone && <ObfuscatedPhone phone={contact.phone} />}
+            {contact?.phone && <ObfuscatedPhone phone={contact.phone} className={OUTLINE} />}
             {contact?.website && (
-              <a
-                href={contact.website}
-                target="_blank"
-                rel="nofollow ugc noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-[2px] border border-border bg-surface text-[16px] font-medium text-ink hover:bg-surface-2 transition-colors duration-200"
-              >
-                <Globe className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
-                Visit website
-                <ExternalLink className="h-3.5 w-3.5 flex-shrink-0 text-ink-muted" aria-hidden="true" />
+              <a href={contact.website} target="_blank" rel="nofollow ugc noopener noreferrer" className={OUTLINE}>
+                Website <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
             )}
           </div>
         </div>
       </section>
 
-      {/* Image Gallery */}
-      {shop.images && Array.isArray(shop.images) && shop.images.length > 0 && shop.images.some(img => img && typeof img === 'string' && img.trim() !== '' && !img.includes('maps.googleapis.com/maps/api/place/photo')) && (
-        <section className="py-8 md:py-12 bg-surface-2 border-b border-border">
-          <div className="container mx-auto px-4">
-            <h2 className="font-clash text-2xl font-semibold text-ink mb-6 flex items-center gap-2">
-              <Camera className="h-6 w-6 text-ink-muted" />
-              Gallery
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {shop.images
-                .map(img => getImageUrl(img))
-                .filter((url): url is string => !!url && url.trim() !== '')
-                .map((imageUrl, index) => (
-                  <div
-                    key={index}
-                    className="group relative overflow-hidden rounded-[2px] bg-surface border border-border"
-                  >
-                    <div className="aspect-[4/3] relative">
-                      <Image
-                        src={imageUrl}
-                        alt={`${name} - Photo ${index + 1}`}
-                        fill
-                        className="object-cover transition-transform duration-300 group-hover:scale-105"
-                        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                        onError={(e) => {
-                          const target = e.target as HTMLImageElement
-                          const container = target.closest('.group') as HTMLElement
-                          if (container) {
-                            container.style.display = 'none'
-                          }
-                        }}
-                      />
-                    </div>
+      <section className="bg-paper">
+        <div className="max-w-7xl mx-auto px-4 md:px-6 py-8 md:py-16 grid gap-8 md:grid-cols-3 md:gap-16">
+          <div className="flex flex-col gap-2.5">
+            <h2 className={LABEL}>Where</h2>
+            <p className="text-base md:text-[17px] leading-[27px] text-ink">
+              {location.address}
+              {location.postcode && <><br />{location.postcode}</>}
+            </p>
+            <Link href={`/map?q=${encodeURIComponent(name)}`} className="inline-flex items-center min-h-6 text-[15px] font-semibold text-accent hover:underline">
+              Show on our map &rarr;
+            </Link>
+          </div>
+          <div className="flex flex-col gap-2.5">
+            <h2 className={LABEL}>Opening hours</h2>
+            {openingHours.kind === 'known' ? (
+              <dl className="text-[15px] text-ink">
+                {openingHours.hours.map((h) => (
+                  <div key={h.day} className="flex justify-between py-1.5 border-b border-border last:border-0">
+                    <dt className="font-medium">{h.day}</dt>
+                    <dd className="text-ink-muted tabular-nums">{h.open} - {h.close}</dd>
                   </div>
                 ))}
+              </dl>
+            ) : (
+              <>
+                <p className="text-base md:text-[17px] leading-[27px] text-ink">Not confirmed yet.</p>
+                <p className="text-[15px] leading-[23px] text-ink-muted">Check the farm&apos;s own website, or ring before you set off.</p>
+              </>
+            )}
+          </div>
+          <div className="flex flex-col gap-2.5 items-start">
+            <h2 className={LABEL}>Contact</h2>
+            {contact?.email && <ObfuscatedEmail email={contact.email} />}
+            {contact?.website && (
+              <a href={contact.website} target="_blank" rel="nofollow ugc noopener noreferrer" className="inline-flex items-center gap-2 min-h-6 text-base md:text-[17px] text-accent hover:underline break-all">
+                <Globe className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {contact.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}
+              </a>
+            )}
+            {!contact?.email && !contact?.website && !contact?.phone && (
+              <p className="text-[15px] text-ink-muted">No contact details on file.</p>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {canClaim && (cleanDescription || (offerings && offerings.length > 0)) && (
+        <section className="bg-paper border-t border-border">
+          <div className="max-w-7xl mx-auto px-4 md:px-6 py-12 md:py-16">
+            <h2 className="font-heading text-2xl md:text-[28px] font-medium text-ink mb-5">About {name}</h2>
+            {cleanDescription && cleanDescription.split('\n\n').map((p, i) => (
+              <p key={i} className="mb-4 max-w-[65ch] text-base leading-relaxed text-ink-muted">{p}</p>
+            ))}
+            {offerings && offerings.length > 0 && (
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {offerings.map((o) => (
+                  <li key={o} className="px-3 py-1.5 rounded-full border border-border text-caption text-ink-muted">{o}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+      )}
+
+      {gallery.length > 0 && (
+        <section className="bg-paper border-t border-border">
+          <div className="max-w-7xl mx-auto px-4 md:px-6 py-12 grid grid-cols-1 md:grid-cols-3 gap-4">
+            {gallery.map((src, i) => (
+              <div key={src} className="relative aspect-[4/3] overflow-hidden rounded-lg border border-border bg-surface-2">
+                <Image src={src} alt={`${name}, photo ${i + 1}`} fill sizes="(min-width: 768px) 33vw, 100vw" className="object-cover" />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {nearby.length > 0 && countySlug && (
+        <section className="bg-surface border-t border-border">
+          <div className="max-w-7xl mx-auto px-4 md:px-6 py-12 md:py-[72px]">
+            <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 mb-6 md:mb-8">
+              <h2 className="font-heading text-2xl md:text-[28px] md:leading-[34px] font-medium text-ink">
+                More farms in {location.county}
+              </h2>
+              <Link href={`/counties/${countySlug}`} className="inline-flex items-center min-h-6 text-[15px] font-semibold text-accent hover:underline">
+                All {countyTotal} in {location.county} &rarr;
+              </Link>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 md:gap-6">
+              {nearby.map((farm) => <CountyFarmCard key={farm.id} farm={farm} />)}
             </div>
           </div>
         </section>
       )}
 
-      {/* Main Content */}
-      <div className="container mx-auto px-4 py-8 md:py-12">
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-          {/* Main Column */}
-          <main className="lg:col-span-3 space-y-8">
-            {/* About Section */}
-            {cleanDescription && (
-              <section className="bg-surface rounded-[2px] border border-border p-6 md:p-8">
-                <h2 className="font-clash text-2xl font-semibold text-ink mb-6">
-                  About {name}
-                </h2>
-                <div className="space-y-4 max-w-[68ch]">
-                  {cleanDescription.split('\n\n').map((paragraph, index) => (
-                    <p
-                      key={index}
-                      className={
-                        index === 0
-                          ? 'text-body font-medium text-ink leading-relaxed'
-                          : 'text-body text-ink-muted leading-relaxed'
-                      }
-                    >
-                      {paragraph}
-                    </p>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {/* Offerings: each tag (Farm Shops, PYO, Butcher...) asserts
-                public retail access, exactly what an unverified page may
-                not claim, so the whole section is gated, not just the
-                default tag (Task 7 fix round 2). */}
-            {canClaim && offerings && offerings.length > 0 && (
-              <section className="bg-surface rounded-[2px] border border-border p-6 md:p-8">
-                <h2 className="font-clash text-2xl font-semibold text-ink mb-6">
-                  What We Offer
-                </h2>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                  {offerings.map((offering) => (
-                    <div
-                      key={offering}
-                      className="flex items-center gap-2 px-3 py-2 rounded-[2px] bg-surface-2 border border-border"
-                    >
-                      <CheckCircle className="h-4 w-4 text-brand flex-shrink-0" />
-                      <span className="text-caption font-medium text-ink-muted">{offering}</span>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
-
-          </main>
-
-          {/* Sidebar */}
-          <aside className="lg:col-span-1">
-            <div className="sticky top-4 space-y-6">
-              {/* Contact Information */}
-              <div className="bg-surface rounded-[2px] border border-border p-6">
-                <h3 className="font-semibold text-ink mb-4 flex items-center gap-2">
-                  <Phone className="h-5 w-5 text-ink-muted" />
-                  Contact
-                </h3>
-                {/* Phone and website moved to the action row under the
-                    address, where someone standing outdoors reaches them
-                    without scrolling. Email stays here: it is not an
-                    outdoors action. */}
-                <div className="space-y-3">
-                  {contact?.email ? (
-                    <ObfuscatedEmail email={contact.email} />
-                  ) : (
-                    <p className="text-caption text-ink-muted">
-                      No email address on file.{' '}
-                      <a className="inline-flex items-center min-h-[48px] underline hover:no-underline hover:text-brand" href={issueUrl} target="_blank" rel="nofollow ugc noopener noreferrer">
-                        Add one
-                      </a>
-                      .
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Opening Hours: reads shop.hours, a dead field today, but
-                  gated on canClaim so it cannot start rendering hour
-                  ranges for unverified venues the moment that mapping is
-                  wired up (Task 7 fix round 2). */}
-              {openingHours.kind === 'known' && (
-                <div className="bg-surface rounded-[2px] border border-border p-6">
-                  <h3 className="font-semibold text-ink mb-4 flex items-center gap-2">
-                    <Clock className="h-5 w-5 text-ink-muted" />
-                    Opening Hours
-                  </h3>
-                  <div className="space-y-2">
-                    {openingHours.hours.map((hour) => (
-                      <div key={hour.day} className="flex justify-between items-center py-2 border-b border-border last:border-b-0">
-                        <span className="text-caption font-medium text-ink">{hour.day}</span>
-                        <span className="text-caption text-ink-muted">
-                          {hour.open} - {hour.close}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Navigation Links */}
-              <div className="bg-surface rounded-[2px] border border-border p-6">
-                <h3 className="font-semibold text-ink mb-4 flex items-center gap-2">
-                  <Navigation className="h-5 w-5 text-ink-muted" />
-                  Explore More
-                </h3>
-                <div className="space-y-2">
-                  {location.county && (
-                    <Link
-                      href={`/counties/${slugifyCounty(location.county)}`}
-                      className="flex items-center min-h-[48px] px-3 rounded-[2px] text-caption text-ink-muted hover:bg-surface-2 hover:text-ink transition-colors"
-                    >
-                      <div className="flex items-center justify-between w-full">
-                        <span>More in {location.county}</span>
-                        <ArrowRight className="h-4 w-4 text-ink-muted" />
-                      </div>
-                    </Link>
-                  )}
-                  <Link
-                    href={`/map?q=${encodeURIComponent(name)}`}
-                    className="flex items-center min-h-[48px] px-3 rounded-[2px] text-caption text-ink-muted hover:bg-surface-2 hover:text-ink transition-colors"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span>View on Map</span>
-                      <ArrowRight className="h-4 w-4 text-ink-muted" />
-                    </div>
-                  </Link>
-                  <Link
-                    href={`/map?lat=${location.lat}&lng=${location.lng}&radius=10`}
-                    className="flex items-center min-h-[48px] px-3 rounded-[2px] text-caption text-ink-muted hover:bg-surface-2 hover:text-ink transition-colors"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span>Nearby Farms</span>
-                      <ArrowRight className="h-4 w-4 text-ink-muted" />
-                    </div>
-                  </Link>
-                  <Link
-                    href="/seasonal"
-                    className="flex items-center min-h-[48px] px-3 rounded-[2px] text-caption text-ink-muted hover:bg-surface-2 hover:text-ink transition-colors"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span>What&apos;s in Season</span>
-                      <ArrowRight className="h-4 w-4 text-ink-muted" />
-                    </div>
-                  </Link>
-                </div>
-              </div>
-            </div>
-          </aside>
-        </div>
-      </div>
-
-      {/* Footer */}
-      <footer className="border-t border-border bg-surface-2">
-        <div className="container mx-auto px-4 py-8">
-          <p className="text-caption text-ink-muted text-center">
-            Spot an issue with this listing?{' '}
-            <a
-              className="inline-flex items-center min-h-[48px] underline hover:no-underline hover:text-brand transition-colors font-medium"
-              href={issueUrl}
-              target="_blank"
-              rel="nofollow ugc noopener noreferrer"
-            >
+      <section className="bg-ink">
+        <div className="max-w-3xl mx-auto px-6 py-14 md:py-[72px] flex flex-col items-center gap-6 md:gap-7 text-center">
+          <h2 className="font-heading text-[26px] md:text-[32px] leading-tight font-medium text-paper">Is this your farm?</h2>
+          <p className="max-w-[560px] text-base md:text-[17px] leading-relaxed text-[rgba(242,235,218,0.8)]">
+            Tell us your opening hours and that you welcome visitors, and we will mark the listing as confirmed.
+          </p>
+          <Link href="/contact" className="inline-flex items-center gap-2 h-[52px] px-8 rounded-xl bg-surface text-ink font-semibold hover:bg-surface-2 transition-colors">
+            Confirm your details <span aria-hidden="true">&rarr;</span>
+          </Link>
+          <p className="text-sm text-[rgba(242,235,218,0.7)]">
+            Spotted something wrong?{' '}
+            <a href={issueUrl} target="_blank" rel="nofollow ugc noopener noreferrer" className="inline-flex items-center min-h-6 underline hover:no-underline">
               Report a fix
             </a>
           </p>
         </div>
-      </footer>
+      </section>
     </>
   )
 }

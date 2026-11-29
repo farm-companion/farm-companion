@@ -5,6 +5,8 @@ import { processFarmDescription } from '@/lib/seo-utils'
 import FarmAnalytics from '@/components/FarmAnalytics'
 import { FarmPageClient } from '@/components/FarmPageClient'
 import { getFarmBySlug } from '@/lib/farm-data'
+import { getCachedFarmsByCounty } from '@/lib/server-cache-counties'
+import { slugifyCounty } from '@/lib/county-slug'
 import { canClaimVisitable, isIndexable, unverifiedDescription, type ClaimInput } from '@/lib/farm-claims'
 
 // Revalidate every 6 hours for fresh farm data
@@ -94,6 +96,8 @@ export default async function ShopPage({ params }: { params: Promise<{ slug: str
   // raw description or any "farm shop" claim derived from it (JSON-LD
   // description and the on-page About section below both read this).
   const cleanDescription = canClaim ? rawDescription : unverifiedDescription(location.county ?? '')
+  const county = location.county ? await getCachedFarmsByCounty(slugifyCounty(location.county), { limit: 6 }) : null
+  const nearby = (county?.farms ?? []).filter((f: FarmShop) => f.slug !== shop.slug).slice(0, 5)
   const base = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3001'
   const ghOwner = process.env.NEXT_PUBLIC_GH_OWNER || 'farm-companion'
   const ghRepo  = process.env.NEXT_PUBLIC_GH_REPO  || 'farm-frontend'
@@ -234,6 +238,8 @@ export default async function ShopPage({ params }: { params: Promise<{ slug: str
         cleanDescription={cleanDescription}
         issueUrl={issueUrl}
         canClaim={canClaim}
+        nearby={nearby}
+        countyTotal={county?.total ?? 0}
       />
     </main>
   )
