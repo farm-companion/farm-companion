@@ -7137,3 +7137,159 @@ it was re-run before drawing any conclusion.
 
 **Still outstanding, and operator-owned:** provisioning the datastore itself and setting `REDIS_URL`
 on farm-produce-images. Until then the API routes will now fail in about 5s rather than hanging.
+## Slice 1.18 — The site stopped claiming 280 counties
+
+**Goal.** Remove a false factual claim from every live surface that rendered it.
+
+### The report, and what it actually was
+
+Abu Aaliyah reported that the live hero showed a "280 counties" line again, and noted that none of
+our images contain it. That observation was the useful one: the line was never in an image. It was
+rendered text in `AnimatedHero.tsx`, reading `Across {countyCount} counties of Britain`, so the
+number was fetched from the database on every render and no image swap could ever have changed it.
+
+### Why no number was salvageable
+
+`getFarmStats()` in `src/lib/farm-data.ts` computes `new Set(farms.map(f => f.location?.county)).size`.
+Pulling all 280 values off the live `/counties` page shows they are not counties. They mix at least
+five kinds of thing:
+
+- ceremonial counties (Kent, Devon, Norfolk)
+- London boroughs as siblings of counties (Ealing, Southwark, Tower Hamlets, Hounslow, Redbridge),
+  alongside "Greater London" itself
+- English district and borough councils, roughly seventy of them (Babergh, Mole Valley, Three
+  Rivers, Breckland, Cotswold, Dacorum, Uttlesford, Wychavon, King's Lynn and West Norfolk)
+- Scottish council areas and Northern Ireland districts (Fife, Highland, Orkney Islands, Comhairle
+  nan Eilean Siar, Belfast, Mid Ulster, Causeway Coast and Glens)
+- **"Cymru"**, the Welsh name for the whole of Wales, filed as a county
+
+Plus duplicates of one place (Bristol / Bristol City, Leicester / Leicester City, Rhondda Cynon Taf /
+Taff, Torfaen / Torfaen Principal Area, Wrexham / Wrexham Principal Area) and nested pairs presented
+as equals, so a farm in Bolton sits under a different top-level "county" than one tagged Greater
+Manchester. Berkshire, abolished as an administrative county, sits beside West Berkshire, Windsor
+and Maidenhead and Wokingham.
+
+So every available number was derived from the same incoherent set. The fix was to stop making the
+claim, not to correct the figure.
+
+### Files changed
+
+- `src/components/AnimatedHero.tsx` — the `countyCount` prop removed entirely; the line now reads
+  `{produceLine}. Across Britain.`
+- `src/app/page.tsx` — `getFarmStats()` existed on the homepage solely to feed that number, so the
+  import, the await and the prop all go. The homepage loses a database round-trip from its
+  critical path.
+- `src/app/shop/page.tsx` — OG description no longer says "across N counties". "Our comprehensive
+  directory" went with it, since it tells a reader nothing checkable.
+- `src/components/ShopPageClient.tsx` — the stat tile labelled "Counties" is now "Areas covered".
+  Relabelling rather than removing: dropping a tile from a `md:grid-cols-3` row is a layout change,
+  and layout changes go to Paper first.
+- `src/app/counties/page.tsx` — "Found 280 counties with 3288 farm shops" became "Listing 280 areas
+  with 3,288 farm shops across the UK", with the farm number grouped as the hero already groups it.
+
+`src/components/DynamicSeasonalHeadline.tsx` also interpolates a county count and was left alone: it
+is rendered nowhere, so it is dead code, not a live surface.
+
+### Verification
+
+- **Copy edited with the `humanizer` skill**, which gives no pass mark, so what follows is what
+  changed rather than a score. An earlier version of this entry cited a slopmonster 5/5 as
+  proof; that gate was retired on 19 Nov 2026 after a labelled test (19% of AI copy caught,
+  29% of human copy flagged), so the claim is withdrawn, not merely restated.
+  - Hero: `{produceLine}. Across Britain.` became `{produceLine}, across Britain.` Two
+    fragments in a row stage the scope; one sentence says the same thing.
+  - `/counties` summary: "Listing 280 areas with 3,265 farm shops" became "3,265 farm shops in
+    280 areas across the UK". "Listing N areas" described the page's own layout, which the
+    reader can already see.
+  - `/shop` OG description: "Find trusted farm shops near you with the freshest local produce"
+    became "Find farm shops near you". Neither "trusted" nor "freshest" is checkable.
+  - The "Areas covered" tile label was left alone: two words, matching its sibling labels.
+  - Not touched, still carrying sales language from before this slice: `shop/page.tsx:18`
+    ("authentic") and `shop/page.tsx:39` ("our comprehensive directory", the same phrase
+    removed from line 22). Out of scope here; worth a copy pass of its own.
+- `tsc --noEmit` reports no errors in any changed file.
+- **375x812**, the conversion floor: hero 528px, primary CTA at y=516 in a 100x40 box, which is
+  **0.62 screens**, inside the 1.2 floor. `/\d+ counties/` now matches nowhere on the homepage.
+- Live on the dev server: `/counties` renders "Listing 280 areas with 3,288 farm shops across the
+  UK"; `/shop` renders tiles "3288+ Farm Shops", "280 Areas covered", "100% Verified Farms", and its
+  OG description no longer mentions counties.
+
+### Risk and rollback
+
+The risk is low and presentational: no data, slug, route or `getFarmStats()` behaviour changed, so
+the 280 figure is unchanged everywhere, merely no longer called a county count. Rollback is
+`git revert` of this slice.
+
+### Findings left open, with evidence
+
+1. **`images.qualities` is not configured in `next.config.ts`.** Next warns that quality 60 "is not
+   configured in images.qualities [75]". Eight call sites set a custom quality: `quality={60}` in
+   `about/page.tsx:112`, `counties/page.tsx:101` and `HeroVideoBackground.tsx:95`, `quality={85}` in
+   `ApiProduceImage.tsx` (three places) and `ProduceImage.tsx:59`, and `quality={80}` in
+   `seasonal/SeasonalHero.tsx:51`. **All eight silently fall back to 75.** Adding
+   `qualities: [60, 75, 80, 85]` is one line, but it changes rendered quality and payload across the
+   whole site in both directions, so it is a decision rather than a tidy-up.
+2. **"100% Verified Farms"** is hardcoded in `ShopPageClient.tsx`, beside the numbers this slice
+   corrected. It is the same class of problem: an unverifiable claim stated as fact on a page that
+   sells.
+3. **Fifteen tap targets fail WCAG 2.5.8** on the homepage at 375x812, all pre-existing. Eleven are
+   the seasonal carousel indicators: real `<button>` elements styled `h-px w-8`, so **38x1 pixels**,
+   which cannot be tapped reliably. The rest are "All categories", "All guides" and "View All
+   Seasonal Produce" at 21 to 23px tall, each a few pixels short.
+4. **`/counties` still carries "Farm Shops by County"** as both `<title>` and `<h1>`, and the route
+   is still `/counties/<slug>`. Deliberately untouched: that is SEO surface, and folding the
+   taxonomy means 301s for every slug that disappears.
+5. **`shop/page.tsx` destructures a `withoutCounty` bucket** from `summariseByCounty(farms)`, so
+   some farms already carry no county at all. That population needs counting before any mapping.
+
+Findings 1 and 3 are unowned. Findings 2, 4 and 5 were handed to the county taxonomy session, which
+was also told to leave this slice's three files alone so we do not both write them.
+
+### Slice 1.18, correction — the stop-gap had a smaller version of the same bug
+
+The county taxonomy session reported ground truth from production while this slice was still
+uncommitted, and it exposed a falsehood carried forward into the fix.
+
+`groupFarmsByCounty` drops any farm whose county is absent, so `/counties` lists fewer farms than
+the directory holds. Both the hero caption and the summary used `farms.length`, the directory total,
+which claimed the listed areas contain more farms than they do. The original line had the same
+defect ("Found 280 counties with 3288 farm shops"), so this was inherited rather than introduced,
+but it survived a slice whose whole purpose was removing unfounded numbers.
+
+Both now derive from the grouping itself:
+
+```ts
+const listedFarmCount = Object.values(farmsByCounty)
+  .reduce((total, group) => total + group.length, 0)
+```
+
+**Verified live, independently of the peer's report**: `/counties` renders "Listing 280 areas with
+3,265 farm shops across the UK", hero caption "3,265 farm shops", 280 area links in the list. The
+directory total is 3,288, so **23 active farms carry no county at all** and appear on no county
+page. That matches the figure the taxonomy session measured from the database, by a different route.
+`tsc --noEmit` clean.
+
+### Ground truth from the taxonomy session, for whoever picks this up
+
+Reported from production on branch `feat/county-taxonomy` (`1278f962`), inert to merge since nothing
+imports it yet. Not independently verified here beyond the 3,265 figure above.
+
+- **280 distinct values fold to 108 canonical counties.** So after the fold the honest sentence is
+  "3,265 farm shops across 108 counties". Pairing 108 with 3,288 would be the next small falsehood.
+- **URL cost, measured: 101 of the 280 `/counties/<slug>` pages survive, 179 need a permanent
+  redirect**, none pointing at a slug that will not exist. Deploy order must be redirects first with
+  the data untouched, then the migration; the reverse 404s 179 indexed URLs until the deploy lands.
+- The route `/counties/<slug>` and the "Farm Shops by County" wording both stay as they are: they
+  become true once the fold lands, and changing the route would cost 280 redirects instead of 179.
+- **Highland holds 387 active farms, 12% of the directory.** Checked against IV and PH postcodes
+  (Inverness, Portree, Carrbridge) and reported as genuine addresses, not a geocoding fallback.
+- **Dumfries and Galloway has 275 rows but only 59 active**, a ratio unlike anywhere else and
+  possibly a bad import. Worth investigating on its own.
+
+### One more finding, from the taxonomy session, still unowned
+
+`src/lib/sitemap-generator.ts:132` defines its **own local `slugify`** which handles `&` differently
+from the shared `slugifyCounty`. No county name contains `&`, so nothing is broken today. It is
+nonetheless the exact sitemap-versus-route divergence recorded in the header comment of
+`src/lib/county-slug.ts`, which previously 404'd several county pages. The taxonomy session has it
+queued for its migration slice.

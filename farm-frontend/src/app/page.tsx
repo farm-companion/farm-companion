@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 import dynamic from 'next/dynamic'
-import { getFarmStats } from '@/lib/farm-data'
 import { SITE_URL } from '@/lib/site'
 import { AnimatedHero } from '@/components/AnimatedHero'
 import { OpenNowCTA } from '@/components/OpenNowCTA'
@@ -68,8 +67,6 @@ export async function generateMetadata(): Promise<Metadata> {
 export const revalidate = 3600 // Revalidate every hour
 
 export default async function HomePage() {
-  const { countyCount } = await getFarmStats()
-
   return (
     <div className="min-h-screen bg-background-canvas">
       {/* Structured Data - Organization */}
@@ -121,9 +118,7 @@ export default async function HomePage() {
       <OpenNowCTA variant="floating" />
 
       {/* Hero (brief §5.2) */}
-      <AnimatedHero
-        countyCount={countyCount}
-      />
+      <AnimatedHero />
 
       {/* Worth the Detour — curated nearby picks (brief §5.3) */}
       <NearbyFarms limit={4} />

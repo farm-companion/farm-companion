@@ -19,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
     keywords: 'farm shops, UK farm shops, local produce, farm shop directory, fresh food, farm shops near me, organic food, local farmers',
     openGraph: {
       title: `UK Farm Shops Directory — ${stats.farmCount}+ Farm Shops`,
-      description: `Find trusted farm shops near you with the freshest local produce. Browse our comprehensive directory of ${stats.farmCount}+ UK farm shops across ${stats.countyCount} counties.`,
+      description: `Find farm shops near you. Browse ${stats.farmCount}+ UK farm shops with opening hours and contact details.`,
       type: 'website',
       url: `${SITE_URL}/shop`,
       siteName: 'Farm Companion',
