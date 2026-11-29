@@ -3,7 +3,6 @@ import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import Script from 'next/script'
 import {
-  generateSEOPageParams,
   getSEOPageData,
   generateItemListSchema,
   generateBreadcrumbSchema,
@@ -20,14 +19,11 @@ interface FindPageProps {
   params: Promise<{ county: string; category: string }>
 }
 
-// Generate static params for all county+category combinations
+// Built on first request, then cached for `revalidate`. Prerendering all ~530
+// county+category pages took 3.3 of the 4 build minutes, one DB query each.
+// Returning [] keeps the route ISR (dynamicParams defaults to true).
 export async function generateStaticParams() {
-  try {
-    return await generateSEOPageParams()
-  } catch {
-    // Database unreachable during build - pages will render dynamically
-    return []
-  }
+  return []
 }
 
 // Generate metadata for SEO
