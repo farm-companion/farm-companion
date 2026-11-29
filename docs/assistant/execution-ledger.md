@@ -7276,9 +7276,18 @@ imports it yet. Not independently verified here beyond the 3,265 figure above.
 
 - **280 distinct values fold to 108 canonical counties.** So after the fold the honest sentence is
   "3,265 farm shops across 108 counties". Pairing 108 with 3,288 would be the next small falsehood.
-- **URL cost, measured: 101 of the 280 `/counties/<slug>` pages survive, 179 need a permanent
-  redirect**, none pointing at a slug that will not exist. Deploy order must be redirects first with
-  the data untouched, then the migration; the reverse 404s 179 indexed URLs until the deploy lands.
+- **URL cost, measured: 358 permanent redirects across two surfaces.** The first figure recorded
+  here, 101 of the 280 `/counties/<slug>` pages surviving and 179 needing a redirect, was
+  incomplete and is superseded. `/find/<county>/<category>` resolves its county through the same
+  database-derived slug, and all 747 of those URLs are in the sitemap, so **287 of them would
+  also have 404'd**. One rule per county, parameterised on `:category`, covers them and any
+  category added later. A real build surfaced this; a plan review had not. Deploy order must be
+  redirects first with the data untouched, then the migration; the reverse 404s those URLs until
+  the deploy lands.
+- The taxonomy work was renumbered after this entry was written, because `feat/farm-evidence` was
+  branched before Slice 1.17 reached master and two numbers collided. It is now Slice 1.19 (the
+  taxonomy, mapping and redirect plan), Slice 1.20 (the redirects and the slug-rule
+  consolidation) and Slice 1.21 (the data migration, written and dry-run, not applied).
 - The route `/counties/<slug>` and the "Farm Shops by County" wording both stay as they are: they
   become true once the fold lands, and changing the route would cost 280 redirects instead of 179.
 - **Highland holds 387 active farms, 12% of the directory.** Checked against IV and PH postcodes
