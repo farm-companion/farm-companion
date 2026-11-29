@@ -6398,3 +6398,10 @@ every pin is in-major except the two minimatch 11 ones, which lint exercises dir
 - DONE: 20 Vecteezy stock images licensed (commercial, no attribution), WebP in public/images/stock (1.9MB total; one texture + one cutout per page), originals in gitignored .stock-originals with licence records.
 - Verify: tsx --test farm-sourced (7/7), FarmOwnWords.test.tsx (3/3), rule-change (5/5), 07-load (22/22), backfill-false-descriptions (4/4, re-run with tsx; earlier vitest run printed nothing). tsc clean for touched files. localhost:3001/shop/brocksbushes-farm-shop 200, section absent (no data loaded yet).
 - BLOCKER: section not visible on any page until the rule changeset (incl. facilities) is reviewed and loaded with 07-load --apply.
+
+## Slice 4.18 (2026-11-29): Somerset verification sheet, website evidence
+- Operator decision: no phone calls; fill the sheet from what can be read. 45 Somerset websites fetched with Scrapling (robots.txt respected: 4 blocked and skipped, 4 failed); 16 state opening hours, quoted with URL and date in notes. 2 rejected as event/menu times. 2 duplicate pairs (Barleymows, Middlewick) flagged; one row of each kept.
+- Operator signed 14 rows (verified_by Abu Aaliyah, basis "Farm's own website lists opening hours, read 29 Nov 2026; not confirmed by phone"). Dry run: 14 rows will change. NOT yet applied.
+- Operator approved clearing 13 of those farms' stored descriptions (AI marketing copy; 4 still showed prompt notes after processFarmDescription, all carried unchecked claims such as "organic"). Backed up first to docs/verification/somerset-descriptions-backup-2026-11-29.json (13 rows with text), then set to null in production. Verified: 13/13 null, 0 farms verified.
+- APPLIED 2026-11-29T17:45:34Z: 14 Somerset farms verified (venueType shop). Checked /shop/pitney-farm-shop on localhost: "Open to visitors", "Farm shop in Langport, Somerset.", Directions route link, About shows only the Farm Shops category.
+- NEXT: The other ~1,270 stored descriptions have the same problem and need the same treatment before more counties are verified.
