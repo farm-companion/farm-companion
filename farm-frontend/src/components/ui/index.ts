@@ -20,7 +20,6 @@ export { Skeleton } from './Skeleton';
 // Data Display Components
 export { Rating } from './Rating';
 export { Tabs } from './Tabs';
-export { Pagination } from './Pagination';
 export { EmptyState } from './EmptyState';
 
 // Navigation & Overlay Components

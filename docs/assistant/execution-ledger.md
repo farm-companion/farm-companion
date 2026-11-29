@@ -6285,3 +6285,20 @@ every pin is in-major except the two minimatch 11 ones, which lint exercises dir
 - Fix the `farm-produce-images` ESLint config, the unparseable twitter-workflow script, the
   `@tiptap/pm` peer, and the two gitlinks.
 
+
+## Slice 4.10 (2026-11-29): Design-system audit and semantic colour tokens, part 1
+- Audit (grep over farm-frontend/src .tsx): 2,120 raw palette classes, 269 hex literals, 151 arbitrary text sizes, 101 arbitrary spacing values, 10 radius variants; ui/Button used in 4 files vs 166 raw <button>. Orphans: components/BackToTopButton.tsx, components/CommandPalette.tsx (imported nowhere).
+- Decision (operator): shipped DESIGN.md palette is the source of truth, not the unshipped Paper direction (Archivo, teal, ochre).
+- DONE: Paper file "Farm Companion" theme brought into line with DESIGN.md / harvest-theme.css (paper, surface, surface-2, ink, ink-muted, ink-subtle, border, brand, accent, destructive; Clash Display + Manrope). --color-ochre left in place: not in DESIGN.md, operator to decide.
+- DONE: neutral gray/slate/zinc classes mapped to semantic tokens (ink, ink-muted, ink-subtle, surface, surface-2, border, border-subtle, ring, paper) in MapSearch, OperatingStatus, Pagination, CuratorsChoice; redundant dark: neutral variants removed (tokens flip by theme). Status colours (green, amber, blue) and hex untouched.
+- Operator constraint: /seasonal must stay close to its current look; keep seasonal/* out of token re-skins unless values are identical.
+- Verify: npx tsc --noEmit (0); npx eslint on the 4 files: 1 error + 3 warnings, identical before and after (pre-existing set-state-in-effect in OperatingStatus:374, MapSearch 686 lines over max-lines); npx impeccable detect src/ exit 0 (regex rules only).
+- Correction (Slice 4.11): the rendered check was impossible; none of the 4 components was imported by any page. Slice 4.10 changed nothing a visitor sees.
+- NEXT: Slice 4.11, same mapping for the next public files, then status colour tokens (open/closing/closed).
+
+## Slice 4.11 (2026-11-29): Delete six unused components
+- Finding: OperatingStatus, CuratorsChoice, Pagination (ui), MapSearch were exported from barrels but imported nowhere; BackToTopButton and top-level CommandPalette (search/CommandPalette is the live one) likewise.
+- DONE (operator approved): deleted the six files (about 2,080 lines) and their export lines in components/shop, components/counties, components/ui and features/map index.ts.
+- Verify: npx tsc --noEmit (0, no errors); npx eslint on the four index.ts files (0).
+- Lesson: pick token-mapping targets from rendered pages, not raw-class counts.
+- NEXT: Slice 4.12, list the components the public routes actually render (header, footer, farm card, farm detail, county), excluding seasonal/*, then map their neutrals and check light and dark in the browser.
