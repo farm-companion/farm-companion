@@ -11,7 +11,27 @@ from scrape_sidecar import (
     clean_markdown,
     html_to_text,
     extract_hrefs,
+    robots_allows,
 )
+
+
+class TestRobots(unittest.TestCase):
+    def test_a_server_that_never_answers_cannot_stall_the_run(self):
+        def hangs(url, timeout):
+            raise TimeoutError("robots.txt read timed out")
+        self.assertTrue(robots_allows("https://slow.example/", fetch=hangs))
+
+    def test_a_disallow_rule_is_still_obeyed(self):
+        rules = lambda url, timeout: "User-agent: *\nDisallow: /\n"
+        self.assertFalse(robots_allows("https://shy.example/", fetch=rules))
+
+    def test_the_fetch_is_always_given_a_timeout(self):
+        seen = {}
+        def record(url, timeout):
+            seen["timeout"] = timeout
+            return ""
+        robots_allows("https://x.example/", fetch=record)
+        self.assertTrue(0 < seen["timeout"] <= 30)
 
 
 class TestScraplingHelpers(unittest.TestCase):

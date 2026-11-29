@@ -20,6 +20,8 @@ import os
 import re
 import subprocess
 import tempfile
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
@@ -167,11 +169,24 @@ def _hrefs(result):
     return []
 
 
-def robots_allows(url: str) -> bool:
+ROBOTS_TIMEOUT = 15
+
+
+def _fetch_robots(url: str, timeout: float) -> str:
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read(512_000).decode("utf-8", errors="replace")
+
+
+def robots_allows(url: str, fetch=_fetch_robots) -> bool:
+    # RobotFileParser.read() has no timeout: one server that accepted the
+    # connection and never answered stalled a 1,146-farm run for over an hour
+    # (29 Nov 2026). Fetch with a timeout, then parse.
     rp = RobotFileParser()
-    rp.set_url(urljoin(url, "/robots.txt"))
     try:
-        rp.read()
+        rp.parse(fetch(urljoin(url, "/robots.txt"), ROBOTS_TIMEOUT).splitlines())
+    except urllib.error.HTTPError as e:
+        return e.code not in (401, 403)  # stdlib rule: auth-walled robots means disallow all
     except Exception:
         return True  # robots unreachable: proceed (we stay polite via delay)
     return rp.can_fetch(USER_AGENT, url)
