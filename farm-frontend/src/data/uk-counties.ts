@@ -15,6 +15,9 @@
 //   Scotland         32 council areas (Local Government etc. (Scotland) Act 1994)
 //   Wales            22 principal areas (Local Government (Wales) Act 1994)
 //   Northern Ireland 11 districts (Local Government (Boundaries) Act (NI) 2008)
+//   Crown Dependency  the Isle of Man, which is NOT part of the UK and is not a
+//                    county of anywhere. Listed as a browse destination only;
+//                    `isUkCounty` keeps it out of every count of counties.
 //
 // Chosen because it is the set a UK reader means by "county", it is the set that
 // maps onto a postal address, and every tier is a single statutory list rather
@@ -36,7 +39,20 @@
 // slug rule for the route, the sitemap and every link; see its header for the
 // bug that followed from having more than one.
 
-export type CountyNation = 'England' | 'Scotland' | 'Wales' | 'Northern Ireland'
+/**
+ * Which part of the British Isles an entry belongs to.
+ *
+ * 'Crown Dependency' is NOT a nation of the United Kingdom. It is here because
+ * the Isle of Man is a browse destination on this site without being part of
+ * the UK, and that distinction has to be representable rather than glossed:
+ * `isUkCounty` relies on it so no surface can count the island as a county.
+ */
+export type CountyNation =
+  | 'England'
+  | 'Scotland'
+  | 'Wales'
+  | 'Northern Ireland'
+  | 'Crown Dependency'
 
 export interface UkCounty {
   /** Display name, and the exact value stored in farms.county. */
@@ -163,6 +179,15 @@ export const UK_COUNTIES: readonly UkCounty[] = [
   { name: "Mid Ulster", nation: "Northern Ireland" },
   { name: "Mid and East Antrim", nation: "Northern Ireland" },
   { name: "Newry, Mourne and Down", nation: "Northern Ireland" },
+  // --- Crown Dependency ---
+  // The Isle of Man is NOT part of the United Kingdom. It is listed because 7
+  // active farms sit on it and had no county at all, so they were reachable
+  // from no browse surface; the island has its own IM postcodes and Royal Mail
+  // serves it, so it is a postal territory of its own rather than a county of
+  // anywhere. Marked a Crown Dependency so `isUkCounty` excludes it from every
+  // count of counties. Jersey and Guernsey would belong here too; neither has a
+  // listing, so neither is listed.
+  { name: "Isle of Man", nation: "Crown Dependency" },
 ]
 
 /** Every canonical county name, for O(1) validation. */
@@ -171,4 +196,21 @@ export const UK_COUNTY_NAMES: ReadonlySet<string> = new Set(UK_COUNTIES.map((c) 
 /** True when `name` is exactly a canonical county name. */
 export function isCanonicalCounty(name: string): boolean {
   return UK_COUNTY_NAMES.has(name)
+}
+
+/** Entries that are not counties of the UK, by name. Currently the Isle of Man. */
+const NON_UK_COUNTY_NAMES: ReadonlySet<string> = new Set(
+  UK_COUNTIES.filter((c) => c.nation === 'Crown Dependency').map((c) => c.name),
+)
+
+/**
+ * True when `name` is a county OF the United Kingdom.
+ *
+ * Use this, not `isCanonicalCounty`, for anything a reader sees as a count of
+ * counties. The two differ by the Isle of Man: it is a valid browse destination
+ * but it is not a UK county, and saying "109 counties across the UK" would be
+ * false twice over. /counties and the shop stat tile both count with this.
+ */
+export function isUkCounty(name: string): boolean {
+  return UK_COUNTY_NAMES.has(name) && !NON_UK_COUNTY_NAMES.has(name)
 }

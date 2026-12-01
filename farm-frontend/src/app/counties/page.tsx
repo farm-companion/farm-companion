@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { slugifyCounty } from '@/lib/county-slug'
+import { isUkCounty } from '@/data/uk-counties'
 import Image from 'next/image'
 import { MapPin, ArrowRight } from 'lucide-react'
 import type { FarmShop } from '@/types/farm'
@@ -84,6 +85,11 @@ export default async function CountiesPage() {
   // rather than the directory total, which would overstate the listing.
   const listedFarmCount = Object.values(farmsByCounty)
     .reduce((total, group) => total + group.length, 0)
+
+  // The Isle of Man is a browse destination but not a UK county, so it is named
+  // rather than counted: "109 counties across the UK" would be false twice over.
+  const ukCountyCount = Object.keys(farmsByCounty).filter(isUkCounty).length
+  const hasIsleOfMan = Object.keys(farmsByCounty).some((name) => !isUkCounty(name))
 
   return (
     <main className="bg-paper">
@@ -224,7 +230,8 @@ export default async function CountiesPage() {
         {/* Summary */}
         <div className="mt-12 text-center">
           <p className="text-ink-muted">
-            {listedFarmCount.toLocaleString('en-GB')} farm shops in {Object.keys(farmsByCounty).length} counties across the UK.
+            {listedFarmCount.toLocaleString('en-GB')} farm shops in {ukCountyCount} counties across the UK
+            {hasIsleOfMan ? ', plus the Isle of Man' : ''}.
           </p>
         </div>
       </div>
