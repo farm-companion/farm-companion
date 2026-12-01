@@ -1,0 +1,146 @@
+[
+  {
+    "id": "25a2b1e9-f56b-482d-9482-0fcaa4f0724d",
+    "slug": "bainne-b",
+    "name": "Bainne Bó",
+    "postcode": "K67 HN70",
+    "lat": 53.4283795,
+    "lon": -6.30318,
+    "status": "active"
+  },
+  {
+    "id": "4a931dcd-c67f-48d4-be80-b58e4e87f52f",
+    "slug": "elmgrove-irish-flower-farm",
+    "name": "Elmgrove Irish Flower Farm",
+    "postcode": null,
+    "lat": 53.6537129,
+    "lon": -6.2594214,
+    "status": "active"
+  },
+  {
+    "id": "2b087ad1-7e85-4d14-bc1c-7be83b6bf01c",
+    "slug": "ferme-de-saint-p",
+    "name": "Ferme de Saint-Pô",
+    "postcode": null,
+    "lat": 50.9063314,
+    "lon": 1.6867968,
+    "status": "active"
+  },
+  {
+    "id": "d8251e40-c480-4885-a50a-c0b1973c0b15",
+    "slug": "ferme-des-d-lices",
+    "name": "Ferme des délices",
+    "postcode": null,
+    "lat": 50.8154685,
+    "lon": 1.693004,
+    "status": "active"
+  },
+  {
+    "id": "f01a4936-9a03-490c-beed-48126fdbef41",
+    "slug": "ferme-du-bois-labb",
+    "name": "Ferme du Bois L'abbé",
+    "postcode": null,
+    "lat": 50.7355393,
+    "lon": 1.6788509,
+    "status": "active"
+  },
+  {
+    "id": "1984d51f-0f25-49e6-a890-d0032eca8e19",
+    "slug": "greens-farm-shop",
+    "name": "Green's Farm Shop",
+    "postcode": null,
+    "lat": 52.7108094,
+    "lon": -6.2593442,
+    "status": "active"
+  },
+  {
+    "id": "dcaaa729-f70a-473d-a349-b85be1e3571e",
+    "slug": "jardin-des-loups",
+    "name": "Jardin des Loups",
+    "postcode": null,
+    "lat": 49.9008868,
+    "lon": 1.0341018,
+    "status": "active"
+  },
+  {
+    "id": "4da9880b-f812-40cb-ba52-cb07c815d70a",
+    "slug": "keelings",
+    "name": "Keelings",
+    "postcode": null,
+    "lat": 53.4398964,
+    "lon": -6.2839684,
+    "status": "active"
+  },
+  {
+    "id": "3d67d054-0cb2-4aea-83de-4456aa0cf8a4",
+    "slug": "la-ferme-de-hove",
+    "name": "La Ferme de Hove",
+    "postcode": null,
+    "lat": 50.794532,
+    "lon": 1.6292709,
+    "status": "active"
+  },
+  {
+    "id": "34593b6c-85d1-4434-bfb4-657bb2d4821d",
+    "slug": "la-ferme-du-petit-quenneval",
+    "name": "La Ferme du Petit Quenneval",
+    "postcode": null,
+    "lat": 50.6765544,
+    "lon": 1.7814289,
+    "status": "active"
+  },
+  {
+    "id": "caef33df-a2ee-4c53-82f1-534f3edd3dc4",
+    "slug": "les-halles-aux-poissons",
+    "name": "Les Halles aux Poissons",
+    "postcode": null,
+    "lat": 50.2162926,
+    "lon": 1.629328,
+    "status": "active"
+  },
+  {
+    "id": "abbfc503-2155-46c6-a6b0-fcd75b54cf8c",
+    "slug": "moules-de-bouchot",
+    "name": "Moules de Bouchot",
+    "postcode": null,
+    "lat": 50.2401995,
+    "lon": 1.6177475,
+    "status": "active"
+  },
+  {
+    "id": "354a2a61-366b-4bed-8669-8dba03f1795d",
+    "slug": "new-barn-farm",
+    "name": "New Barn Farm",
+    "postcode": null,
+    "lat": 53.4892112,
+    "lon": -6.3794474,
+    "status": "active"
+  },
+  {
+    "id": "f2807e83-b44b-43fe-9f28-e0a5fe33f064",
+    "slug": "patates",
+    "name": "Patates",
+    "postcode": null,
+    "lat": 50.2529099,
+    "lon": 1.6399134,
+    "status": "active"
+  },
+  {
+    "id": "6e70736a-3463-41b6-bf30-7525bea14515",
+    "slug": "skerries-organic-farm",
+    "name": "Skerries Organic Farm",
+    "postcode": null,
+    "lat": 53.5803125,
+    "lon": -6.1561225,
+    "status": "active"
+  },
+  {
+    "id": "edb17a0f-70b0-48d1-8008-6683d4bb2e95",
+    "slug": "waterfall-farm",
+    "name": "Waterfall Farm",
+    "postcode": null,
+    "lat": 53.1642323,
+    "lon": -6.1922521,
+    "status": "active"
+  }
+]

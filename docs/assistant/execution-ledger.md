@@ -7894,3 +7894,86 @@ wording.
 **Verification:** `npx tsc --noEmit` clean; robots and sitemap checked on the Vercel preview (see PR).
 
 **Follow ups:** Search Console CTR check on #259/#260 pages around 27 Dec; Pinterest board fill; RESEND_API_KEY and X key rotation (operator, Queue 1).
+
+---
+
+## Slice 1.25 — The 23 county-less farms were not in the UK; 16 withdrawn
+
+Goal: backfill a county onto the 23 active farms that had none. **The backfill was the wrong fix and
+was not done.** They had no county because none of them is in the United Kingdom.
+
+### The finding
+
+| where they actually are | count | evidence |
+|---|---:|---|
+| France | 9 | lat 49.9-50.9, lon 1.03-1.78, the Boulogne/Calais coast south of Dover; names like *Ferme de Saint-Pô* |
+| Republic of Ireland | 7 | Dublin/Meath/Wicklow coast; one carries the Eircode `K67 HN70`; *Keelings* is on FoodCentral Drive, Dublin |
+| Isle of Man | 7 | `IM4 3NP`, `IM8 1JW` and the rest inside the island's bounding box; a Crown Dependency, not part of the UK |
+| unplaceable | **0** | |
+
+A postcode backfill would have had to invent a UK county for every one, which
+`never invent a location` (Slice 1.14) forbids. So the real problem was scope, not data entry: 23
+non-UK listings were live on a site whose footer reads "The UK's independent guide to farm shops".
+
+**A correction to my own analysis.** The first pass of the classifier reported 99 active rows
+"outside the UK" that did have a county. That was a bug in my rule, not a data defect: those are
+Northern Ireland, `BT` postcodes, which is in the UK, and a longitude test had caught them as Irish.
+Rechecked using the canonical county list as the authority, since that list is UK-only by
+construction: **all 3,265 rows with a county have a UK county and none is foreign.** The test now
+carries that case explicitly, because the bad rule would have withdrawn 99 live Northern Irish farms.
+
+### DONE
+
+Abu Aaliyah's decision, 29 November: withdraw France and the Republic of Ireland; **keep the Isle of
+Man**, which is not in the UK but uses IM postcodes and is served by Royal Mail.
+
+- `src/scripts/suspend-non-uk-farms.ts`: dry-run default, `--apply`, `--revert <backup>`. The
+  classifier `placeOf()` is pure and exported, so the decision surface is tested without a database.
+  It is deliberately conservative: anything it cannot place abroad returns `United Kingdom` and is
+  left alone.
+- **The withdrawal is two steps and the script enforces it.** All 16 URLs returned 200, so they were
+  indexable; suspending a row alone turns its indexed `/shop/<slug>` into a 404. `middleware.ts:164`
+  answers 410 Gone for slugs in `GONE_FARM_SLUGS`, so the 16 slugs were added there in the same
+  change. The script **refuses to suspend a farm whose slug is not registered** — verified by running
+  it before the slugs were added: exit 1 on both the dry run and `--apply`, with nothing written.
+- `src/data/gone-farm-slugs.ts`: 216 → **232** entries. Its header described "a CLOSED set from one
+  dated removal"; it now describes two, and names a third batch as the point to replace the constant
+  with a cached lookup.
+- Backup written to `.cleanup-backups/` by the script, then **copied into
+  `docs/verification/non-uk-farms-suspended-2026-12-01.json`**, because the script's own backup sits
+  in a scratchpad directory that was already wiped once during this work. The undo needs to outlive it.
+- One `UPDATE` with 16 ids, not a loop in a transaction — the P2028 lesson from Slice 1.23.
+
+### Verification (against production)
+
+| check | result |
+|---|---|
+| guard, before the slugs were registered | exit **1** on dry run and on `--apply`; **nothing written** |
+| `--apply` | exit 0, `Backed up 16 rows`, `Suspended 16 rows` |
+| rows by status | active **3288 → 3272**, suspended **216 → 232** |
+| active farms with a county | **3265**, unchanged — the 16 had no county to lose |
+| active farms without a county | **23 → 7**, the kept Isle of Man rows |
+| counties in use | **108**, unchanged |
+| re-running the script | `0 to withdraw, 7 kept` — idempotent |
+| `--revert` against the committed backup | reads 16 rows and offers to restore them |
+| the 410 precedent | `/shop/a-wilson-dairy` → 410 today, so the mechanism works |
+| tests / typecheck / lint | **620 pass, 0 fail**; `tsc` and `eslint` clean |
+
+### Blockers and follow-ups
+
+- **The 16 URLs answer 404 rather than 410 until this merges and deploys.** The data is suspended but
+  `gone-farm-slugs.ts` is not live yet. Same shape as the 13-URL window in Slice 1.20, and it closes
+  on merge. Deploying the code before suspending would have been the better order and is what to do
+  next time: a premature 410 on a doomed page beats a 404 on an indexed one.
+- **The Isle of Man still has no county**, so its 7 farms remain unreachable by county browse and are
+  now the entire 3,272 / 3,265 gap. Either give the island its own entry in `UK_COUNTIES` — honest,
+  since it is a distinct postal territory — or withdraw it too. Abu Aaliyah's call.
+- Slugs with a truncated tail (`bainne-b`, `ferme-de-saint-p`, `ferme-des-d-lices`) are the stored
+  values: the slug generator drops accented characters rather than transliterating them. Pre-existing
+  and untouched; matched as stored.
+
+### Risk and rollback
+
+`pnpm tsx src/scripts/suspend-non-uk-farms.ts --revert docs/verification/non-uk-farms-suspended-2026-12-01.json --apply`
+restores all 16 to active. Their slugs must then come out of `gone-farm-slugs.ts`, or they keep
+answering 410 — the file's header says so.
