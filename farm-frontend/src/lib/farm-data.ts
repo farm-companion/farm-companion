@@ -1,6 +1,7 @@
 import type { FarmShop } from '@/types/farm'
 import { parseSourced } from './farm-sourced'
 import { prisma } from '@/lib/prisma'
+import { isUkCounty } from '@/data/uk-counties'
 import { selectFarmHeroImage } from '@/lib/farm-hero-image'
 
 // Server-side farm data loading (reads from managed Postgres via Prisma)
@@ -96,7 +97,13 @@ export async function getFarmStats() {
     // same Set once returned 280 and every surface calling it "counties" was wrong.
     // The fold is enforced by src/data/uk-counties.ts and its invariant tests; if
     // free-text counties are ever written back, this number silently lies again.
-    const counties = new Set(farms.map((farm: FarmShop) => farm.location?.county).filter(Boolean))
+    // isUkCounty, not isCanonicalCounty: the Isle of Man is a browse destination
+    // but not a county of the UK, and this number is labelled "Counties".
+    const counties = new Set(
+      farms
+        .map((farm: FarmShop) => farm.location?.county)
+        .filter((county): county is string => Boolean(county) && isUkCounty(county as string)),
+    )
 
     return {
       farmCount: farms.length,

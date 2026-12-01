@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { slugifyCounty } from '../lib/county-slug'
-import { UK_COUNTIES, UK_COUNTY_NAMES, isCanonicalCounty } from './uk-counties'
+import { UK_COUNTIES, UK_COUNTY_NAMES, isCanonicalCounty, isUkCounty } from './uk-counties'
 import { COUNTY_ALIASES, canonicalCounty } from './county-aliases'
 
 // The taxonomy is only safe if these hold. Each one, broken, is a live bug:
@@ -70,4 +70,27 @@ test('nation counts match the statutory lists', () => {
   assert.equal(byNation.get('Scotland'), 32)
   assert.equal(byNation.get('Wales'), 22)
   assert.equal(byNation.get('Northern Ireland'), 11)
+  // The Isle of Man. Not a nation of the UK and not a county: see isUkCounty.
+  assert.equal(byNation.get('Crown Dependency'), 1)
+})
+
+test('the Isle of Man is a valid destination but not a UK county', () => {
+  // The whole point of the distinction. It must resolve as a county value, so
+  // its 7 farms are reachable, while never being counted as a county.
+  assert.equal(isCanonicalCounty('Isle of Man'), true)
+  assert.equal(isUkCounty('Isle of Man'), false)
+})
+
+test('every other canonical entry IS a UK county', () => {
+  const notUk = UK_COUNTIES.filter((c) => !isUkCounty(c.name)).map((c) => c.name)
+  assert.deepEqual(notUk, ['Isle of Man'])
+})
+
+test('isUkCounty rejects a name that is not canonical at all', () => {
+  assert.equal(isUkCounty('Atlantis'), false)
+  assert.equal(isUkCounty('Mole Valley'), false)
+})
+
+test('the Isle of Man slug is the one the route will serve', () => {
+  assert.equal(slugifyCounty('Isle of Man'), 'isle-of-man')
 })

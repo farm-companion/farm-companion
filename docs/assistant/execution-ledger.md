@@ -7894,3 +7894,72 @@ wording.
 **Verification:** `npx tsc --noEmit` clean; robots and sitemap checked on the Vercel preview (see PR).
 
 **Follow ups:** Search Console CTR check on #259/#260 pages around 27 Dec; Pinterest board fill; RESEND_API_KEY and X key rotation (operator, Queue 1).
+
+---
+
+## Slice 1.26 — The Isle of Man gets a destination, without being called a county
+
+Goal: make the 7 Isle of Man farms reachable. They were the last of the 23 county-less rows and, after
+Slice 1.25 withdrew the other 16, the entire gap between the 3,272 farms the directory holds and the
+3,265 it could show by county. **Applied.** Active farms with no county: **0**.
+
+### The problem with the obvious fix
+
+Adding `Isle of Man` to `UK_COUNTIES` and stopping there would have made `/counties` read
+**"109 counties across the UK"**, which is false twice over: the island is not a county, and it is not
+in the United Kingdom. That is exactly the class of claim Slices 1.18 to 1.24 existed to remove, so
+it was not an acceptable way to close the gap.
+
+### DONE
+
+- `src/data/uk-counties.ts`: `CountyNation` gains **`'Crown Dependency'`**, and the Isle of Man is
+  listed under it. The type's doc comment says plainly that this is not a nation of the UK. Jersey and
+  Guernsey would belong in the same category; neither has a listing, so neither is listed.
+- **`isUkCounty()` is the new thing that matters.** `isCanonicalCounty` answers "is this a valid
+  county value" and now returns true for the Isle of Man, which is what makes the island's farms
+  reachable. `isUkCounty` answers "is this a county OF the UK" and returns false for it. Anything a
+  reader sees as a count of counties uses the second.
+- `src/lib/farm-data.ts`: `getFarmStats().countyCount` counts with `isUkCounty`, so the stat tile
+  labelled "Counties" shows **108**, not 109.
+- `src/app/counties/page.tsx`: the summary names the island instead of absorbing it —
+  **"3,272 farm shops in 108 counties across the UK, plus the Isle of Man."** The phrase appears only
+  when a non-UK destination is actually present, so it disappears by itself if the island is ever
+  withdrawn.
+- `prisma/data-fixes/2026-12-01-isle-of-man-county.sql`: the data change, matched on IM postcodes or
+  the island's bounding box, with a pre-flight `SELECT` that must return 7. The applying script
+  refused to write unless it matched exactly 7.
+
+### Verification (against production)
+
+| check | result |
+|---|---|
+| rows matched | **7**, all expected: `ballaleece`, `egg-hut`, `farmers-combine`, `isle-of-man-farm-shop` (IM4 3NP), `sandygate-farm-shop`, `the-village-shop`, `thrive-farms` (IM8 1JW) |
+| applied | `Updated 7 rows` |
+| **active farms with no county** | **23 → 0** — the gap is closed |
+| distinct county values | **109** = 108 UK counties + the Isle of Man; all canonical |
+| `isUkCounty` count | **108** — what every surface displays |
+| farms in a UK county / on the island | 3,265 / 7, summing to the 3,272 active |
+| `/counties/isle-of-man` | resolves to `Isle of Man`; **0** slug collisions across all 109 |
+| rendered copy | tile `108 / "Counties"`; `/counties` "3,272 farm shops in 108 counties across the UK, plus the Isle of Man." |
+| tests / typecheck / lint | **614 pass, 0 fail**; `tsc` and `eslint` clean |
+| `next build` | work completes (`✓ Generating static pages (213/213) in 14.3s`, 358 fold redirects still compiled as 308), then aborts on the known local-only Next 16.4.1 advisory gate. 213 rather than the 744 of Slice 1.24 because master's `c17d7215` moved `/find/[county]/[category]` to build on first request instead of at deploy; not a regression from this slice. Master's `dd48fd51` noindexes county pages with fewer than 3 farms, and the Isle of Man has 7, so its page stays indexable. |
+
+### Ordering, which is safe this time
+
+Unlike Slices 1.20 and 1.25, the data could go first: `/counties/isle-of-man` is a **new** URL that
+starts working, so no indexed URL changes state and there is no 404 window. The only consequence of
+the data leading the code is that `migrate-county-taxonomy.ts` would flag `Isle of Man` as an unknown
+value and refuse to run until this merges — a guard doing its job, not a breakage.
+
+### Follow-ups
+
+- The Isle of Man page has no hero image and no entry in `county-faqs`, so it renders the typographic
+  fallback. Cosmetic, and not worth a slice on its own.
+- `countyOriginal` is still undeclared in `schema.prisma` on purpose (Slice 1.21). Production now has
+  the column, so it could be declared once every environment does.
+- The nine taxonomy judgement calls in `docs/assistant/county-taxonomy-proposal.md` remain open.
+
+### Risk and rollback
+
+`UPDATE farms SET county = NULL WHERE county = 'Isle of Man';` — exact and total, because after this
+that value belongs to these 7 rows and nothing else. No backup file is needed, and the SQL says so.
