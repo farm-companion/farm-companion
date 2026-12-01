@@ -9,11 +9,20 @@
 // These URLs were indexed, so they answer 410 Gone rather than 404: the page
 // is not missing, it was withdrawn deliberately and will not return.
 //
-// A CLOSED set from one dated removal, which is why it is a constant rather
-// than a query in middleware. A later suspension does NOT land here
-// automatically. If suspensions become routine, replace this with a cached
-// lookup and delete this file. Restoring a row in the database also means
-// removing its slug from here.
+// On 29 November 2026, 16 more were suspended: 9 in France and 7 in the
+// Republic of Ireland. They surfaced while looking for a county to backfill
+// onto the 23 active farms that had none, which turned out to have none because
+// none of them is in the UK. All 16 returned 200 at the time, so they are here
+// for the same reason as the dairies. The 7 on the Isle of Man were KEPT: a
+// Crown Dependency rather than part of the UK, but it uses IM postcodes and
+// Royal Mail serves it.
+//
+// A closed set from TWO dated removals, which is why it is still a constant
+// rather than a query in middleware. A later suspension does NOT land here
+// automatically: src/scripts/suspend-non-uk-farms.ts refuses to suspend a farm
+// whose slug is missing from this file, which is what keeps the two in step.
+// A third batch is the point to replace this with a cached lookup and delete
+// the file. Restoring a row in the database also means removing its slug here.
 //
 // Regenerate from the database with:
 //   SELECT slug FROM farms WHERE status = 'suspended' ORDER BY slug;
@@ -235,4 +244,23 @@ export const GONE_FARM_SLUGS: ReadonlySet<string> = new Set([
   'west-kirkland-farm-ltd-dairy',
   'william-sloan-co-dairy',
   'wilson-brewis-farmers-dairy',
+  // --- 29 November 2026: outside the UK (9 France, 7 Republic of Ireland).
+  // Slugs with a truncated tail (bainne-b, ferme-de-saint-p) are the stored
+  // values: the slug generator drops accented characters. Matched as stored.
+  'bainne-b',
+  'elmgrove-irish-flower-farm',
+  'greens-farm-shop',
+  'keelings',
+  'new-barn-farm',
+  'skerries-organic-farm',
+  'waterfall-farm',
+  'ferme-de-saint-p',
+  'ferme-des-d-lices',
+  'ferme-du-bois-labb',
+  'jardin-des-loups',
+  'la-ferme-de-hove',
+  'la-ferme-du-petit-quenneval',
+  'les-halles-aux-poissons',
+  'moules-de-bouchot',
+  'patates',
 ])
