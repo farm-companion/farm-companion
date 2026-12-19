@@ -24,7 +24,7 @@ const NearbyFarms = dynamic(
 export async function generateMetadata(): Promise<Metadata> {
   return {
     title: 'Farm Companion — UK Farm Shops Directory',
-    description: 'Find more than 3,000 UK farm shops and producers on a map, with seasonal produce guides and directions to each farm.',
+    description: 'Find UK farm shops and local food producers on a map, with seasonal produce guides and directions.',
     keywords: [
       'farm shops', 'UK farm shops', 'local produce', 'fresh food', 'farm directory', 
       'farm shop near me', 'farm shop near you', 'farms near me', 
@@ -37,7 +37,7 @@ export async function generateMetadata(): Promise<Metadata> {
     ],
     openGraph: {
       title: 'Farm Companion — UK Farm Shops Directory',
-      description: 'Find more than 3,000 UK farm shops and producers on a map, with seasonal produce guides and directions to each farm.',
+      description: 'Find UK farm shops and local food producers on a map, with seasonal produce guides and directions.',
       url: SITE_URL,
       siteName: 'Farm Companion',
       images: [
@@ -54,7 +54,7 @@ export async function generateMetadata(): Promise<Metadata> {
     twitter: {
       card: 'summary_large_image',
       title: 'Farm Companion — UK Farm Shops Directory',
-      description: 'Find more than 3,000 UK farm shops and producers on a map, with seasonal produce guides and directions to each farm.',
+      description: 'Find UK farm shops and local food producers on a map, with seasonal produce guides and directions.',
       images: ['/og.jpg'],
     },
     alternates: {
@@ -101,7 +101,7 @@ export default async function HomePage() {
             '@type': 'WebSite',
             name: 'Farm Companion',
             url: SITE_URL,
-            description: 'Find more than 3,000 UK farm shops and producers on a map, with seasonal produce guides and directions to each farm.',
+            description: 'Find UK farm shops and local food producers on a map, with seasonal produce guides and directions.',
             potentialAction: {
               '@type': 'SearchAction',
               target: {

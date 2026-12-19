@@ -37,7 +37,7 @@ export const metadata: Metadata = {
     default: 'Farm Companion',
     template: '%s · Farm Companion',
   },
-  description: 'Find more than 3,000 UK farm shops and producers on a map, with seasonal produce guides and directions to each farm.',
+  description: 'Find UK farm shops and local food producers on a map, with seasonal produce guides and directions.',
   keywords: [
     'farm shops', 'UK farm shops', 'local produce', 'fresh food', 'farm directory', 
     'farm shop near me', 'farm shop near you', 'farms near me', 
@@ -68,7 +68,7 @@ export const metadata: Metadata = {
     url: SITE_URL,
     siteName: 'Farm Companion',
     title: 'Farm Companion — UK farm shops directory',
-    description: 'Find more than 3,000 UK farm shops and producers on a map, with seasonal produce guides and directions to each farm.',
+    description: 'Find UK farm shops and local food producers on a map, with seasonal produce guides and directions.',
     images: [
       { 
         url: `${SITE_URL}/og.jpg`, 
@@ -83,7 +83,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'Farm Companion — UK farm shops directory',
-    description: 'Find more than 3,000 UK farm shops and producers on a map, with seasonal produce guides and directions to each farm.',
+    description: 'Find UK farm shops and local food producers on a map, with seasonal produce guides and directions.',
     images: [`${SITE_URL}/og.jpg`],
     creator: '@farmcompanion',
   },
@@ -118,7 +118,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     '@id': `${SITE_URL}#website`,
     url: SITE_URL,
     name: 'Farm Companion',
-    description: 'Find more than 3,000 UK farm shops and producers on a map, with seasonal produce guides and directions to each farm.',
+    description: 'Find UK farm shops and local food producers on a map, with seasonal produce guides and directions.',
     potentialAction: {
       '@type': 'SearchAction',
       target: `${SITE_URL}/map?query={search_term_string}`,
