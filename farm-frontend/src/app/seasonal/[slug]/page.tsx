@@ -24,6 +24,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const desc = `When ${p.name} is in season, how to choose, store, and cook it.`
   return {
     title,
+    alternates: { canonical: `/seasonal/${p.slug}` },
     description: desc,
     openGraph: { title, description: desc, images: img ? [{ url: img, width: 1200, height: 630 }] : undefined },
     twitter: { card: 'summary_large_image', title, description: desc, images: img ? [img] : undefined },
@@ -237,7 +238,7 @@ export default async function ProducePage({ params }: { params: Promise<{ slug: 
       {p.nutritionPer100g && (
         <section className="mt-8">
           <h2 className="text-heading font-semibold text-ink">Nutrition (per 100g)</h2>
-          <div className="mt-3 overflow-x-auto">
+          <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Nutrition per 100g">
             <table className="min-w-[420px] w-full text-caption border border-border rounded-[2px] overflow-hidden bg-surface">
               <tbody>
                 {Object.entries(p.nutritionPer100g).map(([k,v]) => (

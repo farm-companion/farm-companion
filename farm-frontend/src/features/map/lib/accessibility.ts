@@ -227,5 +227,12 @@ export function getFarmMarkerLabel(farm: {
  * Generate accessible label for cluster marker
  */
 export function getClusterMarkerLabel(count: number): string {
-  return `Cluster of ${count} farm${count === 1 ? '' : 's'}. Press Enter to expand.`
+  const visible = clusterCountText(count)
+  const exact = visible === String(count) ? '' : ` (${count} in total)`
+  return `Cluster of ${visible} farm${count === 1 ? '' : 's'}${exact}. Press Enter to expand.`
+}
+
+/** The count drawn on a cluster marker; the accessible name must contain it. */
+export function clusterCountText(count: number): string {
+  return count > 99 ? '99+' : String(count)
 }

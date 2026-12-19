@@ -14,6 +14,12 @@ import { canClaimVisitable, isIndexable, unverifiedDescription, type ClaimInput 
 // Revalidate every 6 hours for fresh farm data
 export const revalidate = 21600
 
+// Empty list: no farm pages at build time, each one rendered on first request
+// and then served from the ISR cache instead of hitting Postgres per view.
+export function generateStaticParams() {
+  return []
+}
+
 // Task 7 (region-first-verified-listings): gate input shared by
 // generateMetadata and the page body so both agree on whether this page may
 // claim visitability, and on whether it is a usable directory entry.

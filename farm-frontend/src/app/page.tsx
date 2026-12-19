@@ -24,10 +24,10 @@ const NearbyFarms = dynamic(
 export async function generateMetadata(): Promise<Metadata> {
   return {
     title: 'Farm Companion — UK Farm Shops Directory',
-    description: 'Discover authentic UK farm shops with fresh local produce, seasonal guides, and verified farm information. Find farm shops near you, farmshopsnearme, farm shop near you with our interactive map and location-based search.',
+    description: 'Find more than 3,000 UK farm shops and producers on a map, with seasonal produce guides and directions to each farm.',
     keywords: [
       'farm shops', 'UK farm shops', 'local produce', 'fresh food', 'farm directory', 
-      'farm shop near me', 'farmshopsnearme', 'farm shop near you', 'farms near me', 
+      'farm shop near me', 'farm shop near you', 'farms near me', 
       'local farms', 'seasonal produce', 'farm fresh', 'UK farms', 'farm shop directory', 
       'local food', 'farm to table', 'farm shops near me', 'farm shops near you',
       'farm shop directory near me', 'farm shops UK', 'local farm shops', 'farm shop finder',
@@ -37,7 +37,7 @@ export async function generateMetadata(): Promise<Metadata> {
     ],
     openGraph: {
       title: 'Farm Companion — UK Farm Shops Directory',
-      description: 'Find trusted farm shops near you, farmshopsnearme, farm shop near you with verified information and the freshest local produce. Use our interactive map to discover farm shops in your area.',
+      description: 'Find more than 3,000 UK farm shops and producers on a map, with seasonal produce guides and directions to each farm.',
       url: SITE_URL,
       siteName: 'Farm Companion',
       images: [
@@ -54,7 +54,7 @@ export async function generateMetadata(): Promise<Metadata> {
     twitter: {
       card: 'summary_large_image',
       title: 'Farm Companion — UK Farm Shops Directory',
-      description: 'Find trusted farm shops near you, farmshopsnearme, farm shop near you with verified information and the freshest local produce. Use our interactive map to discover farm shops in your area.',
+      description: 'Find more than 3,000 UK farm shops and producers on a map, with seasonal produce guides and directions to each farm.',
       images: ['/og.jpg'],
     },
     alternates: {
@@ -101,7 +101,7 @@ export default async function HomePage() {
             '@type': 'WebSite',
             name: 'Farm Companion',
             url: SITE_URL,
-            description: 'Discover authentic UK farm shops with fresh local produce, seasonal guides, and verified farm information.',
+            description: 'Find more than 3,000 UK farm shops and producers on a map, with seasonal produce guides and directions to each farm.',
             potentialAction: {
               '@type': 'SearchAction',
               target: {

@@ -14,14 +14,14 @@ import { SITE_URL } from '@/lib/site'
 export const metadata: Metadata = {
   title: 'About',
   description:
-    'We built the farm shop guide we wished existed. 1,247 farms across every county, no sponsored rankings, no clutter. Learn how Farm Companion helps you find farm shops worth the drive.',
+    'We built the farm shop guide we wished existed. More than 3,000 farms across every county, no sponsored rankings, no clutter. Learn how Farm Companion helps you find farm shops worth the drive.',
   alternates: {
     canonical: `${SITE_URL}/about`,
   },
   openGraph: {
     title: 'About Farm Companion | UK Farm Shops Directory',
     description:
-      'We built the farm shop guide we wished existed. 1,247 farms, every county, no sponsored rankings.',
+      'We built the farm shop guide we wished existed. More than 3,000 farms, every county, no sponsored rankings.',
     url: `${SITE_URL}/about`,
     siteName: 'Farm Companion',
     images: [
@@ -39,7 +39,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'About Farm Companion | UK Farm Shops Directory',
     description:
-      'We built the farm shop guide we wished existed. 1,247 farms, every county, no sponsored rankings.',
+      'We built the farm shop guide we wished existed. More than 3,000 farms, every county, no sponsored rankings.',
     images: [`${SITE_URL}/og?title=About%20Farm%20Companion&subtitle=The%20guide%20we%20wished%20existed`],
   },
   robots: {
@@ -49,7 +49,7 @@ export const metadata: Metadata = {
 }
 
 const stats = [
-  { number: '1,247', label: 'farms listed' },
+  { number: '3,000+', label: 'farms listed' },
   { number: '121', label: 'counties covered' },
   { number: '847', label: 'owner-confirmed' },
   { number: 'Weekly', label: 'updates' },

@@ -82,7 +82,7 @@ export default function ShopPageClient({ counties, withoutCounty, stats }: ShopP
               >
                 <Link
                   href="/map"
-                  className="bg-serum text-black px-8 py-4 rounded-lg font-semibold hover:bg-serum/90 transition-all duration-200 inline-flex items-center justify-center gap-2 shadow-lg hover:shadow-xl transform hover:scale-105"
+                  className="bg-serum text-white px-8 py-4 rounded-lg font-semibold hover:bg-serum/90 transition-all duration-200 inline-flex items-center justify-center gap-2 shadow-lg hover:shadow-xl transform hover:scale-105"
                 >
                   <Map className="w-5 h-5" />
                   Explore Interactive Map

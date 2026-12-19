@@ -14,7 +14,7 @@ import type { FarmShop } from '@/types/farm'
 import { useClusteredMarkers, type ClusterOrPoint } from '../hooks/useClusteredMarkers'
 import { useMapLocation } from '../hooks/useMapLocation'
 import { getPinForFarm, generateStatusMarkerSVG, generateDotMarkerSVG, isFarmOpen, FULL_ICON_ZOOM, type CategoryPinConfig } from '../lib/pin-icons'
-import { getFarmMarkerLabel, getClusterMarkerLabel, announce, ANNOUNCEMENTS } from '../lib/accessibility'
+import { getFarmMarkerLabel, getClusterMarkerLabel, clusterCountText, announce, ANNOUNCEMENTS } from '../lib/accessibility'
 import { CLUSTER_ZOOM_THRESHOLDS, getClusterBrandStyle } from '../lib/cluster-config'
 import { getMapStyle, getMapAttribution } from '@/lib/map-config'
 import { recolorMap, isDarkTheme } from '@/lib/map-theme'
@@ -407,7 +407,7 @@ export default function MapLibreShell({
           cursor: pointer;
           pointer-events: auto;
         `
-        el.textContent = count > 99 ? '99+' : String(count)
+        el.textContent = clusterCountText(count)
 
         // Hover uses filter only, no transform
         el.addEventListener('mouseenter', () => {

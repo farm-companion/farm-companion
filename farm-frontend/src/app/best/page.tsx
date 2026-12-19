@@ -96,8 +96,8 @@ export default function BestGuidesPage() {
   // Stats for data callout
   const stats = [
     { value: `${bestLists.length}`, label: 'Curated Guides', sublabel: 'And growing' },
-    { value: '1,300+', label: 'Farms Listed', sublabel: 'Across the UK' },
-    { value: '92', label: 'Counties', sublabel: 'Full coverage' },
+    { value: '3,000+', label: 'Farms Listed', sublabel: 'Across the UK' },
+    { value: '100+', label: 'Counties', sublabel: 'Full coverage' },
     { value: '100%', label: 'Independent', sublabel: 'No paid listings' },
   ]
 
