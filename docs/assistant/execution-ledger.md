@@ -7894,3 +7894,10 @@ wording.
 **Verification:** `npx tsc --noEmit` clean; robots and sitemap checked on the Vercel preview (see PR).
 
 **Follow ups:** Search Console CTR check on #259/#260 pages around 27 Dec; Pinterest board fill; RESEND_API_KEY and X key rotation (operator, Queue 1).
+## Slice 2.7 (2026-12-19): /api/search on Postgres, Meilisearch removed
+- Cause: live /api/search returned 500 "MEILISEARCH_API_KEY is required"; Meilisearch was never provisioned. Only caller: CommandPalette suggestions.
+- DONE: lib/farm-search-pg.ts: weighted tsvector (name A, city/county B, description C) computed per query, websearch_to_tsquery, ILIKE on name/town/county/postcode, typo tolerance via levenshtein (fuzzystrmatch, already installed live). No schema change, no new extension (pg_trgm not installed live; not needed at 3,272 active rows). Route keeps response shape; DB failure returns 503 + empty results, never 500.
+- DELETED: lib/meilisearch.ts, lib/search.ts, scripts/index-search.ts, scripts/index-farms-meilisearch.ts, meilisearch dependency.
+- Verify: tsx --test farm-search-pg.test.ts (2/2); tsc 0 errors; eslint clean. Judged set of 26 queries from live rows (name, transposed-letter typo, name+town, postcode): 25/26 in top 3, miss is "A Highland" (single letter + town). "strawbery", "eggs", "pick your own" return expected farms. Route called directly: 200 for suggest/filters, 503 with DB unreachable. Server-side query ~44 ms by EXPLAIN ANALYZE for FTS; wall time from Mac ~370 ms is mostly the ~300 ms round trip to Hetzner.
+- PENDING: deploy, then curl /api/search on the live site and check p95.
+- NOTE: an earlier write overwrote lib/farm-search.ts (map page module) by name collision; restored from git before any commit.
