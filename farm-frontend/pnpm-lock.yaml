@@ -168,9 +168,6 @@ importers:
       maplibre-gl:
         specifier: ^6.4.1
         version: 6.16.0
-      meilisearch:
-        specifier: ^0.55.0
-        version: 0.55.0
       next:
         specifier: 16.4.1
         version: 16.4.1(@babel/core@7.29.13)(@opentelemetry/api@1.10.0)(@playwright/test@1.57.0)(@types/node@25.0.9)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
@@ -3766,9 +3763,6 @@ packages:
 
   mdurl@2.0.0:
     resolution: {integrity: sha512-Lf+9+2r+Tdp5wXDXC4PcIBjTDtq4UKjCPMQhKIuzpJNW0b96kVqSwW0bT7FhRSfmAiFYgP+SCRvdrDozfh0U5w==}
-
-  meilisearch@0.55.0:
-    resolution: {integrity: sha512-qSMeiezfDgIqciIeYzh5E4pXDZZD7CtHeWDCs43kN3trLgl5FtfmBAIkljL3huFaOx08feYtC8FfIFUpVwq6rg==}
 
   merge2@1.4.1:
     resolution: {integrity: sha512-8q7VEgMJW4J8tcfVPy8g09NcQwZdbwFEqhe/WZkoIzjn/3TGDwtOCYtXGxA3O8tPzpczCCDgv+P2P5y00ZJOOg==}
@@ -8467,8 +8461,6 @@ snapshots:
   mdn-data@2.12.2: {}
 
   mdurl@2.0.0: {}
-
-  meilisearch@0.55.0: {}
 
   merge2@1.4.1: {}
 

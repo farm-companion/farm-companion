@@ -108,7 +108,7 @@ export function CommandPalette() {
     }
   }, [isOpen])
 
-  // Fetch farm suggestions from Meilisearch API
+  // Fetch farm suggestions from /api/search
   useEffect(() => {
     if (!debouncedQuery || debouncedQuery.length < 2) {
       setFarmResults([])
@@ -142,7 +142,7 @@ export function CommandPalette() {
     const q = query.toLowerCase().trim()
     const matches: SearchResult[] = []
 
-    // Add farm results from Meilisearch (priority)
+    // Add farm results from /api/search (priority)
     farmResults.forEach((farm) => {
       matches.push({
         id: `farm-${farm.id}`,
