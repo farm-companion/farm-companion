@@ -17,7 +17,6 @@ import {
   EditorialHero,
   AsymmetricalGrid,
   EditorialCard,
-  DataCallout,
   PillarCarousel,
 } from '@/components/best/editorial'
 
@@ -92,14 +91,6 @@ export default function BestGuidesPage() {
 
   // Get first featured guide for hero
   const heroGuide = featuredLists[0]
-
-  // Stats for data callout
-  const stats = [
-    { value: `${bestLists.length}`, label: 'Curated Guides', sublabel: 'And growing' },
-    { value: '1,300+', label: 'Farms Listed', sublabel: 'Across the UK' },
-    { value: '92', label: 'Counties', sublabel: 'Full coverage' },
-    { value: '100%', label: 'Independent', sublabel: 'No paid listings' },
-  ]
 
   // Items for pillar carousel (related sections)
   const pillarItems = [
@@ -255,9 +246,6 @@ export default function BestGuidesPage() {
             </div>
           </div>
         </section>
-
-        {/* Data Callout */}
-        <DataCallout data={stats} title="By the Numbers" />
 
         {/* Pillar Carousel - Related sections */}
         <PillarCarousel items={pillarItems} title="Explore More" />

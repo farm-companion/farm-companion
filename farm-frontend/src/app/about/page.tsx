@@ -14,14 +14,14 @@ import { SITE_URL } from '@/lib/site'
 export const metadata: Metadata = {
   title: 'About',
   description:
-    'We built the farm shop guide we wished existed. 1,247 farms across every county, no sponsored rankings, no clutter. Learn how Farm Companion helps you find farm shops worth the drive.',
+    'We built the farm shop guide we wished existed: no sponsored rankings, no clutter. Learn how Farm Companion helps you find farm shops worth the drive.',
   alternates: {
     canonical: `${SITE_URL}/about`,
   },
   openGraph: {
     title: 'About Farm Companion | UK Farm Shops Directory',
     description:
-      'We built the farm shop guide we wished existed. 1,247 farms, every county, no sponsored rankings.',
+      'We built the farm shop guide we wished existed, with no sponsored rankings.',
     url: `${SITE_URL}/about`,
     siteName: 'Farm Companion',
     images: [
@@ -39,7 +39,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'About Farm Companion | UK Farm Shops Directory',
     description:
-      'We built the farm shop guide we wished existed. 1,247 farms, every county, no sponsored rankings.',
+      'We built the farm shop guide we wished existed, with no sponsored rankings.',
     images: [`${SITE_URL}/og?title=About%20Farm%20Companion&subtitle=The%20guide%20we%20wished%20existed`],
   },
   robots: {
@@ -47,13 +47,6 @@ export const metadata: Metadata = {
     follow: true,
   },
 }
-
-const stats = [
-  { number: '1,247', label: 'farms listed' },
-  { number: '121', label: 'counties covered' },
-  { number: '847', label: 'owner-confirmed' },
-  { number: 'Weekly', label: 'updates' },
-] as const
 
 const verificationLevels = [
   {
@@ -229,34 +222,13 @@ export default function AboutPage() {
         aria-labelledby="trust-heading"
       >
         <div className="mx-auto max-w-[720px] px-3 md:px-6 py-8 md:py-10">
+          {/* Verification explainer */}
           <h2
             id="trust-heading"
             className="text-[24px] md:text-[32px] font-medium leading-[1.3] text-[#1A1A1A] dark:text-foreground mb-6 md:mb-8"
           >
-            The numbers
-          </h2>
-
-          {/* Stats grid */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6 mb-8 md:mb-10">
-            {stats.map((stat) => (
-              <div key={stat.label} className="text-center">
-                <div className="text-[36px] md:text-[48px] font-semibold leading-[1.1] text-[#2D5016] dark:text-secondary">
-                  {stat.number}
-                </div>
-                <div className="text-[14px] md:text-[15px] font-normal text-[#5C5C5C] dark:text-foreground-muted mt-1">
-                  {stat.label}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Divider */}
-          <hr className="border-border mb-6 md:mb-8" />
-
-          {/* Verification explainer */}
-          <h3 className="text-[18px] md:text-[20px] font-medium text-[#1A1A1A] dark:text-foreground mb-4 md:mb-6">
             How we verify listings
-          </h3>
+          </h2>
 
           <ul className="space-y-3 md:space-y-4" role="list">
             {verificationLevels.map((level) => (

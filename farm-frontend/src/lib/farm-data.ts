@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import type { FarmShop } from '@/types/farm'
 import { parseSourced } from './farm-sourced'
 import { prisma } from '@/lib/prisma'
@@ -109,8 +110,10 @@ export async function getFarmStats() {
 }
 
 // Get a single farm by slug (for individual farm pages)
-export async function getFarmBySlug(slug: string): Promise<FarmShop | null> {
-  try {
+// Database errors are rethrown, not turned into null: null means 404, and a
+// 404 from a connection-limit spike was served for real farms (audit 2026-12-19).
+// cache() dedupes the generateMetadata + page calls within one request.
+export const getFarmBySlug = cache(async (slug: string): Promise<FarmShop | null> => {
     const farm = await prisma.farm.findFirst({
       where: {
         slug,
@@ -185,11 +188,7 @@ export async function getFarmBySlug(slug: string): Promise<FarmShop | null> {
       openingHours: farm.openingHours,
       sourced: parseSourced({ description: farm.description, provenance: farm.provenance, facilities: farm.facilities }),
     }
-  } catch (error) {
-    console.warn(`[farm-data] getFarmBySlug failed (expected during build without DB): ${error}`)
-    return null
-  }
-}
+})
 
 // Client-side farm data fetching (for map page only)
 export async function fetchFarmDataClient(): Promise<FarmShop[]> {

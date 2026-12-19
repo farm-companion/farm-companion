@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/data-attributions' },
   title: 'Data & Image Attributions',
   description: 'Open-data and image source licences used by Farm Companion.',
 }

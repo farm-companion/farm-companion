@@ -42,7 +42,7 @@ export function ObfuscatedEmail({ email, className = CONTROL }: { email?: string
       <span className="truncate">{email}</span>
     </a>
   ) : (
-    <button type="button" className={className} onClick={() => setRevealed(true)} aria-label="Reveal email address">
+    <button type="button" className={className} onClick={() => setRevealed(true)} aria-label={`${masked}, reveal full email address`}>
       <Mail className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
       <span className="truncate">{masked}</span>
     </button>
@@ -60,7 +60,7 @@ export function ObfuscatedPhone({ phone, className = CONTROL }: { phone?: string
       {phone}
     </a>
   ) : (
-    <button type="button" className={className} onClick={() => setRevealed(true)} aria-label="Reveal phone number">
+    <button type="button" className={className} onClick={() => setRevealed(true)} aria-label={`${masked}, reveal full phone number`}>
       <Phone className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
       {masked}
     </button>

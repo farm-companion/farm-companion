@@ -25,7 +25,7 @@ export function ComingSoon({ content, allProduce }: ComingSoonProps) {
           {content.body}
         </p>
 
-        <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide">
+        <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide" tabIndex={0} role="region" aria-label="Coming into season, scroll sideways">
           {content.previews.map(preview => {
             const produce = allProduce.find(p => p.slug === preview.slug)
             const images = produce?.images || []

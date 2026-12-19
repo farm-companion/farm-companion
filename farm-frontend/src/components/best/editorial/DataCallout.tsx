@@ -49,7 +49,7 @@ export function DataCallout({ data, title, className = '' }: DataCalloutProps) {
 
               {/* Sublabel - even smaller */}
               {item.sublabel && (
-                <div className="text-[10px] tracking-wide text-foreground-muted/60 mt-1">
+                <div className="text-[10px] tracking-wide text-foreground-muted mt-1">
                   {item.sublabel}
                 </div>
               )}
