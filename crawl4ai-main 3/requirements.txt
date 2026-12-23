@@ -1,7 +1,7 @@
 # Note: These requirements are also specified in pyproject.toml
 # This file is kept for development environment setup and compatibility
 aiosqlite~=0.20
-lxml~=5.3
+lxml>=5.3,<7.0
 litellm>=1.53.1
 numpy>=1.26.0,<3
 pillow>=10.4
